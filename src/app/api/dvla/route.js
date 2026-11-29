@@ -1,92 +1,65 @@
 import { NextResponse } from 'next/server';
+import { getAdminSession } from '@/lib/adminSession';
+import { checkRateLimit } from '@/lib/rateLimit';
+import { clientIp, readJsonObject } from '@/lib/requestGuards';
+import { isPlausibleRegistration, lookupVehicle, normalizeRegistration } from '@/lib/vehicleLookup';
 
-// DVLA VES returns make/colour/year/fuel but NO model name.
-// The DVSA MOT History API does return the model, so when its credentials
-// are configured we use it to enrich the DVLA result.
-// Register (free) at https://documentation.history.mot.api.gov.uk/ then set:
-// MOT_TOKEN_URL, MOT_CLIENT_ID, MOT_CLIENT_SECRET, MOT_API_KEY
-async function fetchMotModel(registrationNumber) {
-    const { MOT_TOKEN_URL, MOT_CLIENT_ID, MOT_CLIENT_SECRET, MOT_API_KEY } = process.env;
-    if (!MOT_TOKEN_URL || !MOT_CLIENT_ID || !MOT_CLIENT_SECRET || !MOT_API_KEY) return null;
+// Vehicle lookup for the booking form and the admin page. Customers can always
+// type the make and model instead, so a failure here never blocks a booking.
 
-    try {
-        const tokenRes = await fetch(MOT_TOKEN_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({
-                grant_type: 'client_credentials',
-                client_id: MOT_CLIENT_ID,
-                client_secret: MOT_CLIENT_SECRET,
-                scope: 'https://tapi.dvsa.gov.uk/.default',
-            }),
-        });
-        if (!tokenRes.ok) return null;
-        const { access_token } = await tokenRes.json();
-        if (!access_token) return null;
+const MAX_BODY_BYTES = 1024;
 
-        const res = await fetch(
-            `https://history.mot.api.gov.uk/v1/trade/vehicles/registration/${encodeURIComponent(registrationNumber)}`,
-            {
-                headers: {
-                    Authorization: `Bearer ${access_token}`,
-                    'X-API-Key': MOT_API_KEY,
-                },
-            }
-        );
-        if (!res.ok) return null;
-        const vehicle = await res.json();
-        return vehicle?.model || null;
-    } catch (error) {
-        console.error('MOT History API Error:', error);
-        return null;
-    }
+// Per IP, and generous because mobile customers share addresses.
+const LOOKUP_LIMIT = { max: 60, windowMs: 10 * 60 * 1000 };
+
+function refuse(code, message, status, headers = {}) {
+    return NextResponse.json({ success: false, code, message }, { status, headers });
 }
 
-export async function POST(req) {
+export async function POST(request) {
     try {
-        const { registrationNumber } = await req.json();
-
-        if (!registrationNumber) {
-            return NextResponse.json({ success: false, message: 'Registration number is required' }, { status: 400 });
+        const ip = (await getAdminSession(request)) ? null : clientIp(request);
+        if (ip) {
+            const limit = checkRateLimit(`dvla:${ip}`, LOOKUP_LIMIT);
+            if (!limit.ok) {
+                return refuse('unavailable', 'Too many lookups. Please enter the details yourself.', 429, {
+                    'Retry-After': String(limit.retryAfter),
+                });
+            }
         }
 
-        const apiKey = process.env.DVLA_API_KEY;
+        const read = await readJsonObject(request, MAX_BODY_BYTES);
+        if (!read.ok) return refuse('invalid', 'The request could not be read.', read.status);
 
-        if (!apiKey) {
-            return NextResponse.json({ success: false, message: 'API key not configured' }, { status: 500 });
+        const { registrationNumber } = read.body;
+        const plate = typeof registrationNumber === 'string' ? normalizeRegistration(registrationNumber) : '';
+        if (!isPlausibleRegistration(plate)) {
+            return refuse('invalid', 'That does not look like a registration number.', 400);
         }
 
-        const cleanReg = registrationNumber.replace(/\s+/g, '').toUpperCase();
+        const result = await lookupVehicle(plate);
+        if (result.status === 'not-found') return refuse('not-found', 'Vehicle not found.', 404);
+        if (result.status !== 'ok') return refuse('unavailable', 'Vehicle lookup is unavailable right now.', 503);
 
-        const response = await fetch('https://driver-vehicle-licensing.api.gov.uk/vehicle-enquiry/v1/vehicles', {
-            method: 'POST',
-            headers: {
-                'x-api-key': apiKey,
-                'Content-Type': 'application/json'
+        // Both pages expect DVLA's own field names.
+        const v = result.data;
+        return NextResponse.json({
+            success: true,
+            data: {
+                registrationNumber: v.registration_number,
+                make: v.make,
+                model: v.model,
+                colour: v.colour,
+                fuelType: v.fuel_type,
+                yearOfManufacture: v.year_of_manufacture,
+                engineCapacity: v.engine_capacity,
+                taxStatus: v.tax_status,
+                motStatus: v.mot_status,
+                co2Emissions: result.co2Emissions,
             },
-            body: JSON.stringify({ registrationNumber: cleanReg })
         });
-
-        if (!response.ok) {
-             const errorData = await response.json().catch(() => ({}));
-             return NextResponse.json({
-                 success: false,
-                 message: 'Vehicle not found or API error',
-                 error: errorData
-             }, { status: 404 });
-        }
-
-        const data = await response.json();
-
-        // DVLA never returns the model — try the MOT History API for it
-        if (!data.model) {
-            const model = await fetchMotModel(cleanReg);
-            if (model) data.model = model;
-        }
-
-        return NextResponse.json({ success: true, data });
     } catch (error) {
-        console.error('DVLA API Error:', error);
-        return NextResponse.json({ success: false, message: 'Internal server error' }, { status: 500 });
+        console.error('DVLA lookup error:', error);
+        return refuse('unavailable', 'Vehicle lookup is unavailable right now.', 500);
     }
 }

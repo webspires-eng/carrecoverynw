@@ -35,6 +35,22 @@ body {
   position: relative;
 }
 
+/* overflow-x: hidden on both elements stops the sticky header from sticking;
+   clip blocks sideways scrolling without that side effect. Browsers missing
+   either feature (the header rules need :has) keep the hidden fallback.
+   Pages without the public header, such as admin, are not changed. */
+@supports (overflow: clip) and selector(:has(*)) {
+  html:has(.site-header),
+  body:has(.site-header) {
+    overflow-x: clip;
+  }
+
+  /* Keeps anchor jumps and keyboard focus clear of the sticky header. */
+  html:has(.site-header) {
+    scroll-padding-top: 72px;
+  }
+}
+
 body {
   font-family: 'Rubik', sans-serif;
 }
@@ -462,7 +478,8 @@ body {
   border-radius: 2%;
   display: none;
   background-size: cover;
-  background-image: url('/car2-BfpbmiFv.webp');
+  background-position: 75% center;
+  background-image: url('/car3-DFpW1pNg.webp');
 }
 
 .service2-list {

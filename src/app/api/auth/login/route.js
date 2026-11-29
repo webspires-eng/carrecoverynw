@@ -8,19 +8,12 @@ import {
     passcodeMatches,
 } from '@/lib/adminSession';
 import { checkRateLimit } from '@/lib/rateLimit';
+import { clientIp } from '@/lib/requestGuards';
 
 // Attempts allowed per IP, and in total, per window. The total cap stops a
 // guesser who spreads attempts over many IP addresses.
 const PER_IP = { max: 10, windowMs: 15 * 60 * 1000 };
 const OVERALL = { max: 100, windowMs: 60 * 60 * 1000 };
-
-function clientIp(request) {
-    // nginx sets X-Real-IP to the connecting address; X-Forwarded-For's first
-    // entry can be supplied by the client, so it is only a fallback.
-    return request.headers.get('x-real-ip')
-        || (request.headers.get('x-forwarded-for') || '').split(',')[0].trim()
-        || 'unknown';
-}
 
 function tooMany(retryAfter) {
     return NextResponse.json(
@@ -35,7 +28,9 @@ export async function POST(request) {
         return NextResponse.json({ success: false, error: 'Admin sign-in is not set up yet.' }, { status: 503 });
     }
 
-    const ip = clientIp(request);
+    // IPv6 addresses are grouped by /64. Callers with no address share one
+    // bucket here, so leaving the address out never avoids the per-IP limit.
+    const ip = clientIp(request) || 'unknown';
 
     // Every attempt counts, right or wrong.
     const perIp = checkRateLimit(`login:ip:${ip}`, PER_IP);

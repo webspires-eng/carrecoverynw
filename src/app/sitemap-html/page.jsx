@@ -1,4 +1,6 @@
 import { connectToDatabase } from '@/lib/db';
+import { REDIRECTED_AREA_SLUGS } from '@/lib/areaRedirects';
+import { readAreaList } from '@/lib/areas';
 import BasicPage from '@/components/BasicPage';
 import Link from 'next/link';
 import '../../styles/sections/sitemap-html.css';
@@ -13,16 +15,13 @@ export const metadata = {
 };
 
 export default async function HtmlSitemap() {
-    let areas = [];
-    try {
+    const areas = await readAreaList(async () => {
         const { db } = await connectToDatabase();
-        areas = await db.collection('areas')
-            .find({ is_active: true }, { projection: { _id: 0, slug: 1, name: 1 } })
+        return db.collection('areas')
+            .find({ is_active: true, noindex: { $ne: true }, slug: { $nin: REDIRECTED_AREA_SLUGS } }, { projection: { _id: 0, slug: 1, name: 1 } })
             .sort({ name: 1 })
             .toArray();
-    } catch (e) {
-        console.error('Sitemap DB error:', e);
-    }
+    });
 
     const groupedAreas = areas.reduce((acc, area) => {
         const firstLetter = (area?.name?.[0] || '#').toUpperCase();

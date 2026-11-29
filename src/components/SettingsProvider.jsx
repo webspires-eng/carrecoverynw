@@ -7,7 +7,7 @@ const SettingsContext = createContext({
     phone: '07882507772',
     whatsapp: '447882507772',
     email: 'info@carrecoveryuk.co.uk',
-    address: 'West Midlands, UK'
+    address: 'Romford, UK'
 });
 
 export function SettingsProvider({ children, settings }) {

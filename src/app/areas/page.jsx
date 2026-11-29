@@ -36,7 +36,7 @@ export const revalidate = 0;
 export async function generateMetadata() {
     return {
         title: 'Areas We Cover | Car Recovery UK',
-        description: 'Find car recovery services across the UK. We cover 300+ locations including Birmingham, Manchester, Sheffield, and beyond. Available 24/7.',
+        description: 'Find car recovery services across the UK, including Birmingham, Manchester, Sheffield and beyond. Available 24/7.',
         alternates: {
             canonical: await canonicalUrl('/areas'),
         },
@@ -71,6 +71,7 @@ export default async function AreasArchive({ searchParams }) {
                         type="text"
                         name="q"
                         placeholder="Search your area..."
+                        aria-label="Search areas"
                         defaultValue={search}
                     />
                     <button type="submit">Search</button>

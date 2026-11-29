@@ -1,14 +1,16 @@
 import nodemailer from 'nodemailer';
 import { connectToDatabase } from '@/lib/db';
+import { phoneLinks, toText } from '@/lib/bookingInput';
 
 /**
  * Mail settings: the admin Settings page (settings collection) wins, the
  * server's env vars fill any blank. Read on every send so a change in the
  * admin takes effect straight away, with no rebuild or restart.
+ * `envOnly` skips the database, for when it is down.
  */
-export async function getMailConfig() {
+export async function getMailConfig({ envOnly = false } = {}) {
     let saved = {};
-    try {
+    if (!envOnly) try {
         const { db } = await connectToDatabase();
         const rows = await db.collection('settings')
             .find({ setting_key: { $in: ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_from', 'booking_email'] } })
@@ -35,14 +37,15 @@ function createTransport(cfg) {
         port: cfg.port,
         secure: cfg.port === 465, // 465 = TLS from the start; 587/2525 upgrade with STARTTLS
         auth: cfg.user ? { user: cfg.user, pass: cfg.pass } : undefined,
-        connectionTimeout: 15000,
-        greetingTimeout: 15000,
-        socketTimeout: 20000,
+        dnsTimeout: 10000,
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
     });
 }
 
 const BRAND = {
-    name: 'Car Recovery NW',
+    name: 'Car Recovery UK',
     domain: 'cartowingnearme.co.uk',
     adminUrl: 'https://www.cartowingnearme.co.uk/admin/bookings',
     primary: '#012169',
@@ -55,14 +58,24 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[c]));
 
-const digits = (s) => String(s ?? '').replace(/[^\d]/g, '');
+const NOT_SAVED_NOTE = 'This booking could not be saved normally and may not be in the admin. Please keep this email.';
 
-function buildHtml(booking, { resend = false } = {}) {
-    const eyebrow = resend ? 'Booking resent' : 'New booking';
-    const phoneDigits = digits(booking.phone);
+const UNFINISHED_NOTE = 'This is not a confirmed booking. The customer started the booking form, but we have not received a finished booking. These are the details saved so far.';
+
+// Fields the templates treat as text. Anything else would make them throw.
+const TEXT_FIELDS = [
+    'name', 'phone', 'email', 'pickupLocation', 'dropoffLocation', 'serviceType',
+    'registrationNumber', 'vehicleMake', 'vehicleModel', 'message',
+];
+
+function buildHtml(booking, { resend = false, notSaved = false, unfinished = false } = {}) {
+    const eyebrow = unfinished ? 'Not a confirmed booking' : resend ? 'Booking resent' : 'New booking';
+    const heading = unfinished ? 'Unfinished booking' : booking.serviceType || 'Recovery request';
+    const note = unfinished ? UNFINISHED_NOTE : notSaved ? NOT_SAVED_NOTE : '';
+    const { tel, whatsapp } = phoneLinks(booking.phone);
     const formattedDate = new Date(booking.created_at || Date.now()).toLocaleString('en-GB', {
         day: 'numeric', month: 'long', year: 'numeric',
-        hour: '2-digit', minute: '2-digit',
+        hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London',
     });
     const bookingId = booking.id || booking._id || '';
     const shortId = bookingId ? `#${String(bookingId).slice(-6).toUpperCase()}` : '';
@@ -91,7 +104,7 @@ function buildHtml(booking, { resend = false } = {}) {
       <tr>
         <td style="background:linear-gradient(135deg,${BRAND.primary} 0%,${BRAND.primaryDark} 100%);padding:34px 32px 30px;color:#ffffff;">
           <div style="font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${BRAND.accent};margin-bottom:14px;">${esc(eyebrow)}</div>
-          <h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;font-weight:800;color:#ffffff;">${esc(booking.serviceType || 'Recovery request')}</h1>
+          <h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;font-weight:800;color:#ffffff;">${esc(heading)}</h1>
           <table role="presentation" cellpadding="0" cellspacing="0" border="0">
             <tr>
               ${shortId ? `<td style="padding-right:14px;color:rgba(255,255,255,0.75);font-size:13px;font-weight:500;">Ref ${esc(shortId)}</td>` : ''}
@@ -101,14 +114,17 @@ function buildHtml(booking, { resend = false } = {}) {
         </td>
       </tr>
 
+      ${note ? `<tr><td style="padding:16px 32px;background:#fef2f2;color:#b91c1c;font-size:14px;font-weight:700;">${esc(note)}</td></tr>` : ''}
+
       <!-- DETAILS TABLE -->
       <tr>
         <td style="padding:8px 32px 8px;">
           <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-            ${row('Name', esc(booking.name))}
-            ${row('Phone', `<a href="tel:${esc(phoneDigits)}" style="color:${BRAND.primary};text-decoration:none;font-weight:600;">${esc(booking.phone)}</a>`)}
+            ${unfinished && booking.serviceType ? row('Service', esc(booking.serviceType)) : ''}
+            ${row('Name', esc(booking.name || 'Not given'))}
+            ${row('Phone', tel ? `<a href="${esc(tel)}" style="color:${BRAND.primary};text-decoration:none;font-weight:600;">${esc(booking.phone)}</a>` : esc(booking.phone))}
             ${booking.email ? row('Email', `<a href="mailto:${esc(booking.email)}" style="color:${BRAND.primary};text-decoration:none;">${esc(booking.email)}</a>`) : ''}
-            ${row('Pickup', `<span style="display:inline-block;padding:4px 10px;border-radius:999px;background:#eef4ff;color:${BRAND.primary};font-weight:600;font-size:13px;">${esc(booking.pickupLocation)}</span>`)}
+            ${row('Pickup', `<span style="display:inline-block;padding:4px 10px;border-radius:999px;background:#eef4ff;color:${BRAND.primary};font-weight:600;font-size:13px;">${esc(booking.pickupLocation || 'Not given')}</span>`)}
             ${booking.dropoffLocation ? row('Drop-off', esc(booking.dropoffLocation)) : ''}
             ${booking.registrationNumber ? row('Reg', `<span style="font-family:'Courier New',monospace;background:#fbbf24;color:#0f172a;padding:3px 10px;border-radius:4px;font-weight:700;letter-spacing:1.5px;">${esc(booking.registrationNumber.toUpperCase())}</span>`) : ''}
             ${(booking.vehicleMake || booking.vehicleModel) ? row('Vehicle', esc([booking.vehicleMake, booking.vehicleModel].filter(Boolean).join(' '))) : ''}
@@ -127,12 +143,12 @@ function buildHtml(booking, { resend = false } = {}) {
               <td style="padding:0 6px 10px 0;width:34%;">
                 <a href="${BRAND.adminUrl}" style="display:block;text-align:center;background:${BRAND.primary};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:13px 8px;border-radius:8px;">Open admin</a>
               </td>
-              <td style="padding:0 6px 10px;width:33%;">
-                <a href="tel:${esc(phoneDigits)}" style="display:block;text-align:center;background:#ffffff;color:${BRAND.primary};text-decoration:none;font-weight:700;font-size:14px;padding:11px 8px;border-radius:8px;border:2px solid ${BRAND.primary};">Call customer</a>
+              ${tel ? `<td style="padding:0 6px 10px;width:33%;">
+                <a href="${esc(tel)}" style="display:block;text-align:center;background:#ffffff;color:${BRAND.primary};text-decoration:none;font-weight:700;font-size:14px;padding:11px 8px;border-radius:8px;border:2px solid ${BRAND.primary};">Call customer</a>
               </td>
               <td style="padding:0 0 10px 6px;width:33%;">
-                <a href="https://wa.me/${esc(phoneDigits)}" style="display:block;text-align:center;background:${BRAND.whatsapp};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:13px 8px;border-radius:8px;">WhatsApp</a>
-              </td>
+                <a href="${esc(whatsapp)}" style="display:block;text-align:center;background:${BRAND.whatsapp};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:13px 8px;border-radius:8px;">WhatsApp</a>
+              </td>` : ''}
             </tr>
           </table>
         </td>
@@ -163,22 +179,24 @@ function buildHtml(booking, { resend = false } = {}) {
 </html>`;
 }
 
-function buildText(booking, { resend = false } = {}) {
-    const eyebrow = resend ? 'BOOKING RESENT' : 'NEW BOOKING';
-    const phoneDigits = digits(booking.phone);
-    const formattedDate = new Date(booking.created_at || Date.now()).toLocaleString('en-GB');
+function buildText(booking, { resend = false, notSaved = false, unfinished = false } = {}) {
+    const eyebrow = unfinished ? 'UNFINISHED BOOKING' : resend ? 'BOOKING RESENT' : 'NEW BOOKING';
+    const note = unfinished ? UNFINISHED_NOTE : notSaved ? NOT_SAVED_NOTE : null;
+    const { tel, whatsapp } = phoneLinks(booking.phone);
+    const formattedDate = new Date(booking.created_at || Date.now()).toLocaleString('en-GB', { timeZone: 'Europe/London' });
     const lines = [
         eyebrow,
         '======================',
+        note,
         '',
         `Service: ${booking.serviceType || '-'}`,
         `Date:    ${formattedDate}`,
         '',
-        `Name:    ${booking.name}`,
-        `Phone:   ${booking.phone}  (tel:${phoneDigits})`,
+        `Name:    ${booking.name || 'Not given'}`,
+        `Phone:   ${booking.phone}${tel ? `  (${tel})` : ''}`,
         booking.email ? `Email:   ${booking.email}` : null,
         '',
-        `Pickup:  ${booking.pickupLocation}`,
+        `Pickup:  ${booking.pickupLocation || 'Not given'}`,
         booking.dropoffLocation ? `Dropoff: ${booking.dropoffLocation}` : null,
         '',
         booking.registrationNumber ? `Reg:     ${booking.registrationNumber.toUpperCase()}` : null,
@@ -189,7 +207,7 @@ function buildText(booking, { resend = false } = {}) {
         booking.passengers != null ? `Pax:     ${booking.passengers}` : null,
         booking.message ? `Notes:   ${booking.message}` : null,
         '',
-        `WhatsApp: https://wa.me/${phoneDigits}`,
+        whatsapp ? `WhatsApp: ${whatsapp}` : null,
         `Admin:    ${BRAND.adminUrl}`,
         '',
         `— ${BRAND.name} · ${BRAND.domain}`,
@@ -197,32 +215,62 @@ function buildText(booking, { resend = false } = {}) {
     return lines.join('\n');
 }
 
+// Why an email failed, as a short code that is safe to store. The mail
+// server's own message can include account details, so it stays in the log.
+function failureReason(error) {
+    if (error?.code === 'EAUTH') return 'auth';
+    if (['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS', 'ETLS'].includes(error?.code)) return 'connection';
+    if (['EENVELOPE', 'EMESSAGE'].includes(error?.code)) return 'rejected';
+    return 'other';
+}
+
+/**
+ * Email the office about a booking. Never throws.
+ *
+ * @param {object} booking
+ * @param {{ resend?: boolean, envOnly?: boolean, notSaved?: boolean, unfinished?: boolean,
+ *           messageKey?: string }} [options]
+ *        `envOnly` ignores saved settings, `notSaved` warns that the booking may
+ *        not be in the admin, `unfinished` marks a form that wasn't sent, and every
+ *        email with the same `messageKey` gets the same Message-ID.
+ * @returns {Promise<{ ok: true } | { ok: false, reason: string }>}
+ *          ok means the mail server accepted it, not that it reached the inbox.
+ */
 export async function sendBookingEmail(booking, options = {}) {
-    const cfg = await getMailConfig();
-    const { to, from } = cfg;
-    const resend = !!options.resend;
-
-    if (!to || !from || !cfg.host) {
-        console.error('[Email] Missing SMTP host, from address or notification address');
-        return { ok: false, error: 'Missing email config' };
-    }
-
-    const subjectPrefix = resend ? '[Resend] ' : '';
-    const subject = `${subjectPrefix}${booking.serviceType || 'Booking'} — ${booking.name} (${booking.pickupLocation || 'no location'})`;
+    const { resend = false, envOnly = false, notSaved = false, unfinished = false, messageKey } = options;
 
     try {
-        await createTransport(cfg).sendMail({
+        const cfg = await getMailConfig({ envOnly });
+        const { to, from } = cfg;
+        if (!to || !from || !cfg.host) {
+            console.error('[Email] Missing SMTP host, from address or notification address');
+            return { ok: false, reason: 'not-configured' };
+        }
+
+        const safe = { ...booking };
+        for (const field of TEXT_FIELDS) safe[field] = toText(booking[field]);
+
+        const pickup = safe.pickupLocation || 'no location';
+        const prefix = (resend ? '[Resend] ' : '') + (notSaved ? '[Not saved] ' : '');
+        const info = await createTransport(cfg).sendMail({
             from: `"${BRAND.name} Bookings" <${from}>`,
             to,
-            subject,
-            text: buildText(booking, { resend }),
-            html: buildHtml(booking, { resend }),
+            subject: unfinished
+                ? `Unfinished booking — ${safe.name || safe.phone} (${pickup})`
+                : `${prefix}${safe.serviceType || 'Booking'} — ${safe.name} (${pickup})`,
+            text: buildText(safe, { resend, notSaved, unfinished }),
+            html: buildHtml(safe, { resend, notSaved, unfinished }),
+            ...(messageKey ? { messageId: `<booking-${messageKey}@${BRAND.domain}>` } : {}),
         });
-        console.log('[Email] Booking notification sent to', to);
+        if (!info?.accepted?.length) {
+            console.error('[Email] The mail server accepted no recipients');
+            return { ok: false, reason: 'rejected' };
+        }
+        console.log('[Email] Booking notification accepted by the mail server');
         return { ok: true };
     } catch (error) {
         console.error('[Email] Failed to send booking notification:', error.message);
-        return { ok: false, error: error.message };
+        return { ok: false, reason: failureReason(error) };
     }
 }
 

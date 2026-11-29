@@ -11,12 +11,12 @@ export default async function StepsSection({ settings: settingsProp }) {
         {
             icon: "/call-3-CKgjkqAH.png",
             title: "CONTACT AND DISPATCH",
-            description: "We have fast response. From all emergency towing inquiries made it easier to accomplish by doing proper procedures."
+            description: "Tell us where you are and what has happened. We'll give you an estimated arrival time when you call."
         },
         {
             icon: "/truckicon.png",
             title: "SECURE TOWING",
-            description: "Once we have your car, we will securely tow your vehicle to your desired final destination. We will ensure complete damage-free towing."
+            description: "Once we have your car, we will securely tow your vehicle to your desired final destination. The loading method depends on your vehicle and the fault."
         },
         {
             icon: "/call-5-QnYEx6Ul.png",
@@ -65,7 +65,7 @@ export default async function StepsSection({ settings: settingsProp }) {
                     </button>
                 </Link>
                 <div className="contact-button" style={{ textAlign: 'center' }}>
-                    <p>Arrive in less than 15 Mins</p>
+                    <p>Arrival estimate when you call</p>
                     <p style={{ fontSize: '10px', color: '#666', marginTop: '2px' }}>*Arrival times depend on traffic and exact location.</p>
                 </div>
             </div>

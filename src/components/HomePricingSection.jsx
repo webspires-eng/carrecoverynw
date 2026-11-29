@@ -34,7 +34,7 @@ export default function HomePricingSection() {
                                 <div className="factor-icon success">
                                     <CheckCircle2 size={18} />
                                 </div>
-                                <span>Full damage-free recovery to your destination</span>
+                                <span>Recovery to your destination</span>
                             </li>
                             <li>
                                 <div className="factor-icon success">
@@ -90,8 +90,8 @@ export default function HomePricingSection() {
                 <div className="whatsapp-quote-box">
                     <div className="whatsapp-header">
                         <MessageSquare size={40} className="whatsapp-icon" />
-                        <h4>Get a Fast Quote via WhatsApp</h4>
-                        <p>Send these 4 details for an instant estimate:</p>
+                        <h4>Get a Quote via WhatsApp</h4>
+                        <p>Send these 4 details for an estimate:</p>
                     </div>
                     <ul className="quote-steps">
                         <li>
@@ -117,9 +117,9 @@ export default function HomePricingSection() {
                     </ul>
                     <Link href={`https://wa.me/${whatsapp}`} target="_blank" className="whatsapp-btn-large">
                         <MessageSquare size={24} />
-                        WhatsApp Instant Quote
+                        WhatsApp for a Quote
                     </Link>
-                    <p className="response-time">Average response: Under 2 minutes</p>
+                    <p className="response-time">You can send a location pin, postcode or road name</p>
                 </div>
             </div>
         </section>

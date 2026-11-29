@@ -25,7 +25,7 @@ export default function SignIn() {
             const data = await res.json();
 
             if (data.success) {
-                router.push('/admin/areas');
+                router.push('/admin/bookings');
                 return;
             }
             setError(data.error || 'Wrong passcode');

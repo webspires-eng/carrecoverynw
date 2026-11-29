@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { connectToDatabase } from '@/lib/db';
 import { adminGuard } from '@/lib/adminSession';
+import { visibleLinksChanged } from '@/lib/internalLinking';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -47,7 +48,7 @@ export async function POST(request) {
         .collection('areas')
         .find(
             { is_active: true },
-            { projection: { _id: 1, slug: 1, name: 1, latitude: 1, longitude: 1 } }
+            { projection: { _id: 1, slug: 1, name: 1, latitude: 1, longitude: 1, nearby_areas_slugs: 1 } }
         )
         .toArray();
 
@@ -87,38 +88,27 @@ export async function POST(request) {
         }
     }
 
-    // 4. Bulk-write all areas with geo; clear links for areas without geo
-    const bulkOps = [];
-    for (const area of geoAreas) {
-        bulkOps.push({
+    // 4. Bulk-write every area. Areas without geo get empty lists, which clears
+    // stale links. updated_at (the sitemap's lastmod) only moves when the links
+    // visitors see change.
+    const now = new Date();
+    const activeSlugs = new Set(areas.map((a) => a.slug));
+    const bulkOps = areas.map((area) => {
+        const links = outbound[area.slug] || [];
+        const changed = visibleLinksChanged(area.slug, area.nearby_areas_slugs, links, activeSlugs);
+        return {
             updateOne: {
                 filter: { slug: area.slug },
                 update: {
                     $set: {
-                        nearby_areas_slugs: outbound[area.slug],
-                        internal_links_from: Array.from(inbound[area.slug]),
-                        updated_at: new Date(),
+                        nearby_areas_slugs: links,
+                        internal_links_from: Array.from(inbound[area.slug] || []),
+                        ...(changed ? { updated_at: now } : {}),
                     },
                 },
             },
-        });
-    }
-    // Clear stale link data on areas that have no geo
-    const noGeoSlugs = areas.filter((a) => !outbound[a.slug]).map((a) => a.slug);
-    if (noGeoSlugs.length > 0) {
-        bulkOps.push({
-            updateMany: {
-                filter: { slug: { $in: noGeoSlugs } },
-                update: {
-                    $set: {
-                        nearby_areas_slugs: [],
-                        internal_links_from: [],
-                        updated_at: new Date(),
-                    },
-                },
-            },
-        });
-    }
+        };
+    });
 
     let writeResult = { modifiedCount: 0 };
     if (bulkOps.length > 0) {

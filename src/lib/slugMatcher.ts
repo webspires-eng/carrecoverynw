@@ -1,3 +1,5 @@
+import { currentAreaSlug } from '@/lib/areaRedirects';
+
 export type SubAreaItem = { name: string; slug: string | null };
 
 export type BuildSubAreasResult = {
@@ -5,6 +7,13 @@ export type BuildSubAreasResult = {
   total: number;
   html: SubAreaItem[];
 };
+
+// Several places share each of these names, and the stored page mixes them up.
+// A place name elsewhere can mean any of them, so it is never linked to these
+// pages. The pages still open. This is the only list.
+//
+// To undo one: correct its page, delete its slug here, then rebuild and deploy.
+const UNCLEAR_PLACE_SLUGS = ["beeston", "boughton", "bourton", "avon", "brough"];
 
 const PREFIXES_TO_STRIP = [
   "london-borough-of-",
@@ -58,7 +67,9 @@ export function matchNameToSlug(
   if (!normalised) return null;
 
   for (const candidate of variants(normalised)) {
-    if (slugSet.has(candidate)) return candidate;
+    // A replaced area's name links to the page that replaced it.
+    const slug = currentAreaSlug(candidate);
+    if (slug && slugSet.has(slug) && !UNCLEAR_PLACE_SLUGS.includes(slug)) return slug;
   }
 
   return null;
@@ -81,6 +92,9 @@ export function buildSubAreasHTML(
 ): BuildSubAreasResult {
   const names = parseSubAreas(subAreasText);
   const seen = new Set<string>();
+  // Each page is linked once, even when two names mean the same place. The
+  // page itself counts as used. Later names stay as plain text.
+  const usedSlugs = new Set<string>([currentSlug]);
   const items: SubAreaItem[] = [];
   let linked = 0;
 
@@ -90,8 +104,11 @@ export function buildSubAreasHTML(
     seen.add(key);
 
     const slug = matchNameToSlug(name, allSlugs);
-    const finalSlug = slug && slug !== currentSlug ? slug : null;
-    if (finalSlug) linked += 1;
+    const finalSlug = slug && !usedSlugs.has(slug) ? slug : null;
+    if (finalSlug) {
+      usedSlugs.add(finalSlug);
+      linked += 1;
+    }
     items.push({ name, slug: finalSlug });
   }
 

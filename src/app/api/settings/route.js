@@ -2,35 +2,33 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { connectToDatabase } from '@/lib/db';
 import { getAdminSession, requireAdmin } from '@/lib/adminSession';
+import { publicSettings } from '@/lib/settings';
 
 export const dynamic = 'force-dynamic';
 
-// Mail settings are admin-only. The password is never sent back to any browser.
-const PRIVATE_PREFIX = 'smtp_';
-const PRIVATE_KEYS = new Set(['booking_email']);
-const isPrivate = (key) => key.startsWith(PRIVATE_PREFIX) || PRIVATE_KEYS.has(key);
+// What /admin/settings shows. The SMTP password is never sent back to any
+// browser, only whether one is saved. Anyone else gets publicSettings().
+const ADMIN_KEYS = [
+    'business_name', 'phone', 'whatsapp', 'email', 'address', 'favicon',
+    'smtp_host', 'smtp_port', 'smtp_user', 'smtp_from', 'booking_email',
+];
 
-// GET all settings
 export async function GET(request) {
     try {
+        const isAdmin = !!(await getAdminSession(request));
         const { db } = await connectToDatabase();
         const rows = await db.collection('settings').find({}).toArray();
-        const isAdmin = !!(await getAdminSession(request));
-        const settings = {};
-        let passSet = false;
-        rows.forEach(row => {
-            if (row.setting_key === 'smtp_pass') {
-                passSet = !!row.setting_value;
-                return;
-            }
-            if (isPrivate(row.setting_key) && !isAdmin) return;
-            settings[row.setting_key] = row.setting_value;
+        if (!isAdmin) return NextResponse.json({ success: true, data: publicSettings(rows) });
+
+        const settings = { smtp_pass_set: false };
+        rows.forEach(({ setting_key: key, setting_value: value }) => {
+            if (key === 'smtp_pass') settings.smtp_pass_set = !!value;
+            else if (ADMIN_KEYS.includes(key)) settings[key] = value;
         });
-        if (isAdmin) settings.smtp_pass_set = passSet;
         return NextResponse.json({ success: true, data: settings });
     } catch (error) {
         console.error('Database error:', error);
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        return NextResponse.json({ success: false, error: 'Could not load the settings. Please try again.' }, { status: 500 });
     }
 }
 
@@ -84,6 +82,6 @@ export async function PUT(request) {
         return NextResponse.json({ success: true, message: 'Settings updated successfully' });
     } catch (error) {
         console.error('Database error:', error);
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        return NextResponse.json({ success: false, error: 'Could not save the settings. Please try again.' }, { status: 500 });
     }
 }

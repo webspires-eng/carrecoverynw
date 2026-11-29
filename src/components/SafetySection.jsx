@@ -19,9 +19,9 @@ const safetySteps = [
         title: "Get Safe",
         color: "blue",
         points: [
-            "Move away from passing traffic",
-            "Stand behind the crash barrier on motorways",
-            "Never stand between car and traffic"
+            "If it is safe, get out on the side furthest from traffic",
+            "Wait well away from your vehicle and traffic, behind a barrier if there is one",
+            "Never stand between your vehicle and traffic"
         ]
     },
     {
@@ -79,8 +79,8 @@ export default function SafetySection() {
                         <Lightbulb size={28} />
                     </div>
                     <div className="tip-content">
-                        <h4>Pro Tip</h4>
-                        <p>On a motorway? Exit via the <strong>left-hand door</strong> and wait behind the safety barrier.</p>
+                        <h4>On a motorway</h4>
+                        <p>Move left and stop in an emergency area if you can, or on the hard shoulder if there is one. If you can&rsquo;t reach a safer place and can&rsquo;t get out safely, or can&rsquo;t do this for another reason, such as a disability, <strong>stay in with your seat belt and hazard lights on and call 999 straight away</strong>. Never use a warning triangle or try to repair your vehicle. Don&rsquo;t go back to it while you wait. Use the emergency phone if there is one, and in England always speak to National Highways before you leave an emergency area. <a href="https://nationalhighways.co.uk/road-safety/breakdowns/" target="_blank" rel="noopener noreferrer">Read the official breakdown advice</a>.</p>
                     </div>
                 </div>
             </div>

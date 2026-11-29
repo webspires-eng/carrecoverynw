@@ -1,58 +1,6 @@
-"use client";
-
-import { Battery, Car, Route, Lock, TriangleAlert, Truck, CheckCircle2, MapPin } from "lucide-react";
+import { Battery, Car, Route, Lock, TriangleAlert, Truck, CheckCircle2 } from "lucide-react";
+import { getRecoveryCards } from "@/components/recoveryCards";
 import "../styles/sections/real-recoveries.css";
-
-const defaultRecoveriesList = [
-    {
-        type: "Flat Battery",
-        location_text: "Birmingham City Centre",
-        description: "Jump start provided for a stranded driver in a multi-storey car park. Recovery to local garage completed within 45 mins.",
-        status_text: "Updates via WhatsApp",
-        icon_name: "Battery",
-        color_theme: "yellow"
-    },
-    {
-        type: "Low Clearance",
-        location_text: "Coventry",
-        description: "Specialized flatbed recovery for a sports car with low ground clearance. Damage-free loading guaranteed.",
-        status_text: "Secure Transport",
-        icon_name: "Car",
-        color_theme: "blue"
-    },
-    {
-        type: "Motorway Breakdown",
-        location_text: "M6 (Junction 6)",
-        description: "Emergency recovery from a live lane on the M6. Location pin confirmed and truck dispatched immediately.",
-        status_text: "Safe Destination",
-        icon_name: "Route",
-        color_theme: "orange"
-    },
-    {
-        type: "Locked Wheels",
-        location_text: "Wolverhampton",
-        description: "Recovered a vehicle with seized brakes using specialized skates. Professional handling from start to finish.",
-        status_text: "Damage-Free",
-        icon_name: "Lock",
-        color_theme: "green"
-    },
-    {
-        type: "Accident Recovery",
-        location_text: "Walsall",
-        description: "Post-accident vehicle recovery to a secure storage facility. Coordinated with emergency services.",
-        status_text: "24/7 Response",
-        icon_name: "TriangleAlert",
-        color_theme: "red"
-    },
-    {
-        type: "Transport",
-        location_text: "Solihull to London",
-        description: "Pre-booked vehicle transportation for a classic car. Door-to-door service with full insurance coverage.",
-        status_text: "Pre-booked",
-        icon_name: "Truck",
-        color_theme: "purple"
-    }
-];
 
 const iconMap = {
     Battery,
@@ -64,20 +12,18 @@ const iconMap = {
 };
 
 export default function HomeRealRecoveriesSection() {
-    // Static recoveries list, no dynamic props needed for home page version
-    const recoveriesToDisplay = defaultRecoveriesList;
-    const location = "United Kingdom";
+    const cards = getRecoveryCards([]);
 
     return (
         <section className="real-recoveries">
             <div className="recoveries-header">
-                <span className="recoveries-badge">Real Results</span>
-                <h2>Real Recoveries We Handle Every Week</h2>
-                <p className="recoveries-subtitle">See the types of situations we resolve — professionally and promptly across the {location}</p>
+                <span className="recoveries-badge">How We Can Help</span>
+                <h2>Examples of Jobs We Handle</h2>
+                <p className="recoveries-subtitle">See what we can help with and what to tell us when you call</p>
             </div>
 
             <div className="recoveries-grid">
-                {recoveriesToDisplay.map((item, index) => {
+                {cards.map((item, index) => {
                     const IconComponent = iconMap[item.icon_name] || Truck;
 
                     return (
@@ -90,22 +36,17 @@ export default function HomeRealRecoveriesSection() {
                             <div className="recovery-content">
                                 <div className="recovery-header">
                                     <span className={`recovery-tag tag-${item.color_theme}`}>{item.type}</span>
-                                    <h3>
-                                        <MapPin size={16} className="location-icon" />
-                                        {item.location_text}
-                                    </h3>
+                                    <h3>{item.title}</h3>
                                 </div>
                                 <p>{item.description}</p>
-                                <div className="recovery-meta">
-                                    <span className="status">
-                                        <CheckCircle2 size={14} />
-                                        {item.status_text}
-                                    </span>
-                                    <span className="verified">
-                                        <CheckCircle2 size={14} />
-                                        Verified
-                                    </span>
-                                </div>
+                                {item.status && (
+                                    <div className="recovery-meta">
+                                        <span className="status">
+                                            <CheckCircle2 size={14} />
+                                            {item.status}
+                                        </span>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     );

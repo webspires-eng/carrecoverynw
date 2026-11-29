@@ -37,12 +37,12 @@ export default function HomeHeroSection({ location: defaultLocation = "United Ki
     }, []);
 
     const features = [
-        "Rapid Response Time",
+        "Arrival Estimate When You Call",
         "Transparent Pricing",
-        "Latest Tow Trucks",
+        "Flatbed Recovery",
         "Trusted & Reliable Service",
         "24/7 Car Recovery Service",
-        "Damage-Free Car Recovery",
+        "Careful Vehicle Loading",
     ];
 
     return (
@@ -89,7 +89,7 @@ export default function HomeHeroSection({ location: defaultLocation = "United Ki
                             Book Now Online
                         </Link>
                         <div className="contact-button">
-                            <p>Arrive in less than 15 Mins</p>
+                            <p>Arrival estimate when you call</p>
                             <p style={{ fontSize: '10px', color: '#666', marginTop: '2px' }}>*Arrival times depend on traffic and exact location.</p>
                         </div>
                         <div className="reviews-wrapper">
@@ -105,9 +105,10 @@ export default function HomeHeroSection({ location: defaultLocation = "United Ki
                         src="https://storage.googleapis.com/msgsndr/XC3tce6DM0fYi7gpF790/media/6983318545998675693c6ba8.jpg"
                         alt="24/7 car recovery service in the United Kingdom"
                         width={800}
-                        height={600}
+                        height={533}
                         className="hero-image"
-                        priority
+                        loading="eager"
+                        fetchPriority="high"
                     />
                 </div>
             </section>

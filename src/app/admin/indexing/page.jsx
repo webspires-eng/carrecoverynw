@@ -2,16 +2,13 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Bot, Loader2, Rocket, RotateCcw, Trash2, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import '../../../styles/admin.css';
 
 export default function IndexingAdmin() {
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [running, setRunning] = useState(false);
-    const [batchSize, setBatchSize] = useState(50);
     const [filter, setFilter] = useState('all');
-    const [log, setLog] = useState([]);
 
     const fetchStatus = async () => {
         try {
@@ -28,72 +25,6 @@ export default function IndexingAdmin() {
         fetchStatus();
     }, []);
 
-    const appendLog = (line) => {
-        setLog((prev) => [`[${new Date().toLocaleTimeString()}] ${line}`, ...prev].slice(0, 50));
-    };
-
-    const runBatch = async () => {
-        if (!confirm(`Submit up to ${batchSize} pending URLs to Google Indexing API?`)) return;
-        setRunning(true);
-        appendLog(`Submitting batch of ${batchSize}...`);
-        try {
-            const res = await fetch('/api/indexing/bulk', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'run', batchSize }),
-            });
-            const data = await res.json();
-            if (data.success) {
-                appendLog(data.message);
-                if (data.errors?.length) {
-                    data.errors.forEach((e) => appendLog(`  ✗ ${e.url} — ${e.error}`));
-                }
-            } else {
-                appendLog(`Error: ${data.error}`);
-            }
-        } catch (e) {
-            appendLog(`Error: ${e.message}`);
-        }
-        setRunning(false);
-        fetchStatus();
-    };
-
-    const retryFailed = async () => {
-        if (!confirm('Mark all failed URLs as pending so they\'ll be tried again?')) return;
-        setRunning(true);
-        try {
-            const res = await fetch('/api/indexing/bulk', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'retry-failed' }),
-            });
-            const data = await res.json();
-            appendLog(data.message || 'Retry queued');
-        } catch (e) {
-            appendLog(`Error: ${e.message}`);
-        }
-        setRunning(false);
-        fetchStatus();
-    };
-
-    const resetProgress = async () => {
-        if (!confirm('Wipe ALL submission history? Every URL will be pending again.')) return;
-        setRunning(true);
-        try {
-            const res = await fetch('/api/indexing/bulk', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'reset' }),
-            });
-            const data = await res.json();
-            appendLog(data.message || 'Reset done');
-        } catch (e) {
-            appendLog(`Error: ${e.message}`);
-        }
-        setRunning(false);
-        fetchStatus();
-    };
-
     const filteredItems = (stats?.items || []).filter((it) => {
         if (filter === 'all') return true;
         return it.status === filter;
@@ -105,6 +36,9 @@ export default function IndexingAdmin() {
         pending: '#94a3b8',
     };
 
+    // The API uses 'pending' for a page with no submission on record.
+    const statusLabel = (status) => (status === 'pending' ? 'Not submitted' : status);
+
     const fmtDate = (d) => (d ? new Date(d).toLocaleString('en-GB') : '—');
 
     return (
@@ -113,7 +47,7 @@ export default function IndexingAdmin() {
                 <header className="admin-header">
                     <div className="admin-header-left">
                         <h1>Google Indexing</h1>
-                        <p>Bulk-submit URLs to Google's Indexing API to speed up crawling</p>
+                        <p>Submission is off. This page shows past submissions only.</p>
                     </div>
                     <div className="admin-header-actions">
                         <Link prefetch={false} href="/admin/areas" className="btn btn-secondary">← Back to Areas</Link>
@@ -146,7 +80,7 @@ export default function IndexingAdmin() {
                             </div>
                             <div className="stat-card" style={{ borderLeft: `4px solid ${statusColors.pending}` }}>
                                 <h3 style={{ color: statusColors.pending }}>{stats.pending}</h3>
-                                <p>Pending</p>
+                                <p>Not submitted</p>
                             </div>
                         </div>
 
@@ -159,95 +93,20 @@ export default function IndexingAdmin() {
                             fontSize: '0.9rem',
                             color: '#78350f',
                         }}>
-                            <strong>Quota:</strong> Google limits this API to <strong>200 URL notifications/day</strong> per project.
-                            Used in last 24h: <strong>{stats.recent24h}</strong>.
-                        </div>
-
-                        <div style={{
-                            background: '#dcfce7',
-                            border: '1px solid #22c55e',
-                            borderRadius: 8,
-                            padding: 14,
-                            margin: '18px 0',
-                            fontSize: '0.9rem',
-                            color: '#14532d',
-                        }}>
-                            <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Bot size={16} />Automatic weekly run:</strong> A Vercel Cron job runs every <strong>Monday at 03:00 UTC</strong> and
-                            submits the next {190} pending URLs. Manual button below is only needed to force a run sooner.
+                            <strong>Submission is off.</strong> Google only allows its Indexing API for job posting and
+                            livestream pages, so this site no longer sends pages to it. Google finds them through the
+                            sitemap and normal links. &quot;Submitted&quot; below means a page was sent in the past,
+                            not that Google has indexed it.
                         </div>
 
                         <div className="admin-controls" style={{ gap: 12, flexWrap: 'wrap' }}>
-                            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                                <label style={{ fontSize: '0.9rem' }}>Batch size:</label>
-                                <select
-                                    value={batchSize}
-                                    onChange={(e) => setBatchSize(Number(e.target.value))}
-                                    disabled={running}
-                                    style={{
-                                        padding: '6px 12px',
-                                        borderRadius: 6,
-                                        border: '1px solid #e2e8f0',
-                                        backgroundColor: 'white',
-                                        fontSize: '0.85rem',
-                                    }}
-                                >
-                                    <option value={10}>10</option>
-                                    <option value={25}>25</option>
-                                    <option value={50}>50</option>
-                                    <option value={100}>100</option>
-                                    <option value={190}>190 (max/day)</option>
-                                </select>
-                            </div>
-                            <button
-                                className="btn btn-accent"
-                                disabled={running || stats.pending === 0}
-                                onClick={runBatch}
-                            >
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                                    {running ? <><Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />Running…</> : <><Rocket size={14} />Submit Next {Math.min(batchSize, stats.pending)}</>}
-                                </span>
-                            </button>
                             <button
                                 className="btn btn-secondary"
-                                disabled={running || stats.failed === 0}
-                                onClick={retryFailed}
-                            >
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><RotateCcw size={14} />Retry Failed ({stats.failed})</span>
-                            </button>
-                            <button
-                                className="btn btn-secondary"
-                                disabled={running}
-                                onClick={resetProgress}
-                                style={{ color: '#ef4444' }}
-                            >
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Trash2 size={14} />Reset Progress</span>
-                            </button>
-                            <button
-                                className="btn btn-secondary"
-                                disabled={running}
                                 onClick={fetchStatus}
                             >
                                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><RefreshCw size={14} />Refresh</span>
                             </button>
                         </div>
-
-                        {log.length > 0 && (
-                            <div style={{
-                                background: '#0f172a',
-                                color: '#e2e8f0',
-                                padding: 14,
-                                borderRadius: 8,
-                                fontFamily: 'monospace',
-                                fontSize: '0.82rem',
-                                maxHeight: 200,
-                                overflowY: 'auto',
-                                margin: '18px 0',
-                            }}>
-                                {log.map((line, i) => (
-                                    <div key={i}>{line}</div>
-                                ))}
-                            </div>
-                        )}
 
                         <div className="stats-bar" style={{ marginTop: 24 }}>
                             <span>Showing <strong>{filteredItems.length}</strong> of <strong>{stats.total}</strong> URLs</span>
@@ -259,7 +118,7 @@ export default function IndexingAdmin() {
                                         className={`view-toggle-btn ${filter === f ? 'active' : ''}`}
                                         style={{ textTransform: 'capitalize' }}
                                     >
-                                        {f}
+                                        {statusLabel(f)}
                                     </button>
                                 ))}
                             </div>
@@ -295,7 +154,7 @@ export default function IndexingAdmin() {
                                                 color: statusColors[it.status],
                                                 textTransform: 'capitalize',
                                             }}>
-                                                {it.status}
+                                                {statusLabel(it.status)}
                                             </span>
                                         </td>
                                         <td style={{ fontSize: '0.8rem', color: '#666' }}>{fmtDate(it.submitted_at)}</td>

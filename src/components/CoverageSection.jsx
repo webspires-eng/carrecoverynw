@@ -9,53 +9,49 @@ export default function CoverageSection({
     allActiveSlugs = [],
     currentSlug = "",
 }) {
-    const defaultAreas = [
-        "Birmingham", "Coventry", "Wolverhampton", "Walsall",
-        "Dudley", "Solihull", "West Bromwich", "Sutton Coldfield",
-        "Halesowen", "Stourbridge", "Brierley Hill", "Oldbury"
-    ];
-
-    const defaultRoads = ["M6", "M5", "M42", "M54", "A45", "A38", "A41"];
-
-    const displayedAreas = (nearbyAreas && nearbyAreas.length > 0) ? nearbyAreas : defaultAreas;
-    const displayedRoads = (majorRoads && majorRoads.length > 0) ? majorRoads : defaultRoads;
+    const displayedAreas = (nearbyAreas || []).filter(a => typeof a === 'string' && a.trim());
+    const displayedRoads = (majorRoads || []).filter(r => typeof r === 'string' && r.trim());
 
     const { html: subAreaItems } = buildSubAreasHTML(displayedAreas, allActiveSlugs, currentSlug);
 
     return (
         <section className="coverage-section">
             <div className="coverage-content">
-                <h2>Areas We Cover in <span className="location-name">{location || 'West Midlands & Surrounding Outskirts'}</span></h2>
+                <h2>Areas We Cover in <span className="location-name">{location || 'the UK'}</span></h2>
                 <p className="coverage-text">
-                    We provide 24/7 emergency car recovery and towing services across the entire <span className="location-name">{location || 'West Midlands'}</span> region.
-                    No matter where you're stranded, our rapid response team is never far away.
+                    We provide 24/7 emergency car recovery and towing services across <span className="location-name">{location || 'the UK'}</span> and surrounding areas.
+                    Wherever you&apos;re stranded, call us and we&apos;ll help you arrange recovery.
                 </p>
 
-                <div className="priority-areas">
-                    {subAreaItems.map((item) => (
-                        item.slug ? (
-                            <Link prefetch={false}
-                                key={item.name}
-                                href={`/areas/${item.slug}`}
-                                aria-label={`Car recovery service in ${item.name}`}
-                                className="area-tag linked"
-                            >
-                                {item.name}
-                            </Link>
-                        ) : (
-                            <span key={item.name} className="area-tag">
-                                {item.name}
-                            </span>
-                        )
-                    ))}
-                </div>
+                {subAreaItems.length > 0 && (
+                    <div className="priority-areas">
+                        {subAreaItems.map((item) => (
+                            item.slug ? (
+                                <Link prefetch={false}
+                                    key={item.name}
+                                    href={`/areas/${item.slug}`}
+                                    aria-label={`Car recovery service in ${item.name}`}
+                                    className="area-tag linked"
+                                >
+                                    {item.name}
+                                </Link>
+                            ) : (
+                                <span key={item.name} className="area-tag">
+                                    {item.name}
+                                </span>
+                            )
+                        ))}
+                    </div>
+                )}
 
-                <div className="roads-list">
-                    <strong>Major Routes:</strong>
-                    {displayedRoads.map((road) => (
-                        <span key={road} className="road-badge">{road}</span>
-                    ))}
-                </div>
+                {displayedRoads.length > 0 && (
+                    <div className="roads-list">
+                        <strong>Major Routes:</strong>
+                        {displayedRoads.map((road) => (
+                            <span key={road} className="road-badge">{road}</span>
+                        ))}
+                    </div>
+                )}
 
                 <div className="stranded-mini-list">
                     <h4>Where you might be stranded:</h4>

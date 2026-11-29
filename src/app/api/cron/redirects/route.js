@@ -2,7 +2,8 @@
 // drifted into a redirect chain, ended in 404, or otherwise stopped
 // returning a clean 200. Schedule via vercel.json.
 //
-// Vercel adds Authorization: Bearer ${CRON_SECRET} on cron invocations.
+// The caller must send Authorization: Bearer ${CRON_SECRET}. With no secret set,
+// every call is refused: each one fetches the whole sitemap.
 import { NextResponse } from 'next/server';
 import { getSiteUrl } from '@/lib/siteUrl';
 
@@ -55,7 +56,7 @@ async function inspect(url) {
 export async function GET(request) {
     const expected = process.env.CRON_SECRET;
     const authHeader = request.headers.get('authorization');
-    if (expected && authHeader !== `Bearer ${expected}`) {
+    if (!expected?.trim() || authHeader !== `Bearer ${expected}`) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

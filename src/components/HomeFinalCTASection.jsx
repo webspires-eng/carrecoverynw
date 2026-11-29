@@ -33,7 +33,7 @@ export default function HomeFinalCTASection() {
                 </div>
 
                 <h2>Need 24/7 Car Recovery Across the <span className="location-name">{location}</span>?</h2>
-                <p>Fast, reliable recovery when you're stuck — day or night. Send your location pin and we'll dispatch the nearest truck.</p>
+                <p>Car recovery when you&apos;re stuck, day or night. Call us with your location and we&apos;ll give you an estimated arrival time.</p>
 
                 <div className="cta-buttons-large">
                     <Link href={`tel:${linkPhone}`} className="cta-btn-main call">

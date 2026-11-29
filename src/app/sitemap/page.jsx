@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { connectToDatabase } from '@/lib/db';
+import { REDIRECTED_AREA_SLUGS } from '@/lib/areaRedirects';
+import { readAreaList } from '@/lib/areas';
 import '../../styles/sections/sitemap.css';
 
 export const metadata = {
@@ -12,21 +14,16 @@ export const metadata = {
 };
 
 async function getAreas() {
-    try {
-        const { db } = await connectToDatabase();
-        const rows = await db.collection('areas')
-            .find({ is_active: true }, { projection: { _id: 0, name: 1, slug: 1 } })
-            .sort({ name: 1 })
-            .toArray();
-        return rows;
-    } catch (error) {
-        console.error(error);
-        return [];
-    }
+    const { db } = await connectToDatabase();
+    const rows = await db.collection('areas')
+        .find({ is_active: true, noindex: { $ne: true }, slug: { $nin: REDIRECTED_AREA_SLUGS } }, { projection: { _id: 0, name: 1, slug: 1 } })
+        .sort({ name: 1 })
+        .toArray();
+    return rows;
 }
 
 export default async function SitemapPage() {
-    const areas = await getAreas();
+    const areas = await readAreaList(getAreas);
 
     // Group areas by letter
     const grouped = areas.reduce((acc, area) => {

@@ -4,6 +4,24 @@
 // here only use Web Crypto, so the module loads fine under plain node --test.
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+// The real sign-in route, with fakes for Next's responses and cookies.
+globalThis.__next = await import('next/server.js');
+const fakes = {
+    'next/server': 'export const { NextResponse } = globalThis.__next;',
+    'next/headers': 'export const cookies = async () => ({ set: () => {} });',
+};
+registerHooks({
+    resolve(specifier, context, next) {
+        const fake = fakes[specifier];
+        if (fake) return { url: `data:text/javascript,${encodeURIComponent(fake)}`, shortCircuit: true };
+        if (specifier.startsWith('@/')) {
+            return next(new URL(`../src/${specifier.slice(2)}.js`, import.meta.url).href, context);
+        }
+        return next(specifier, context);
+    },
+});
 
 const mod = await import('../src/lib/adminSession.js');
 const {
@@ -85,4 +103,68 @@ test('requireAdmin accepts a valid cookie and refuses others', async () => {
     assert.deepEqual([missing.ok, missing.status], [false, 401]);
     const forged = await requireAdmin(fakeRequest('{"email":"x"}'));
     assert.equal(forged.ok, false);
+});
+
+const { POST: signIn } = await import('../src/app/api/auth/login/route.js');
+const WRONG = 'wrong-passcode';
+const from = (ip) => ({ 'x-real-ip': ip });
+const attempt = async (headers, passcode = WRONG) => (await signIn(new Request('https://example.test/api/auth/login', {
+    method: 'POST', headers, body: JSON.stringify({ passcode }),
+}))).status;
+const attempts = async (count, headers, passcode) => {
+    const statuses = [];
+    for (let i = 0; i < count; i++) statuses.push(await attempt(headers(i), passcode));
+    return statuses;
+};
+const TEN_THEN_STOP = [...Array(10).fill(401), 429];
+
+// Each test starts days after the last, so the earlier attempts have expired.
+let day = 0;
+function freshLimits(t) {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() + (++day) * 24 * 60 * 60 * 1000 });
+    return t.mock.method(console, 'warn', () => {});
+}
+
+test('sign-in: ten attempts per IPv4 address, or per IPv6 /64', async (t) => {
+    freshLimits(t);
+    assert.deepEqual(await attempts(11, () => from('203.0.113.9')), TEN_THEN_STOP);
+    assert.equal(await attempt(from('203.0.113.9'), '83920417'), 429, 'even with the right passcode');
+    assert.deepEqual(await attempts(11, (i) => from(`2001:db8:1:1::${i + 1}`)), TEN_THEN_STOP);
+    assert.equal(await attempt(from('2001:0DB8:0001:0001:ffff:0:0:1')), 429, 'the same /64, written in full');
+
+    assert.equal(await attempt(from('2001:db8:1:2::1')), 401);
+    assert.equal(await attempt(from('203.0.113.10'), '83920417'), 200);
+
+    t.mock.timers.tick(15 * 60 * 1000);
+    assert.equal(await attempt(from('2001:db8:1:1::1'), '83920417'), 200);
+});
+
+test('sign-in: made-up forwarded addresses do not avoid the limit', async (t) => {
+    freshLimits(t);
+    const headers = (i) => ({ 'x-forwarded-for': `198.51.100.${i}, 203.0.113.20` });
+    assert.deepEqual(await attempts(11, headers), TEN_THEN_STOP);
+});
+
+test('sign-in: callers with no address share one limit', async (t) => {
+    freshLimits(t);
+    const unknown = [{}, { 'x-real-ip': ' ' }, { 'x-forwarded-for': '' }, { 'x-forwarded-for': '203.0.113.30,' }];
+    assert.deepEqual(await attempts(11, (i) => unknown[i % unknown.length]), TEN_THEN_STOP);
+    assert.equal(await attempt(from('203.0.113.31')), 401, 'a known address is not affected');
+});
+
+test('sign-in: the overall limit still applies to new addresses', async (t) => {
+    freshLimits(t);
+    const statuses = await attempts(100, (i) => from(`2001:db8:2:${i.toString(16)}::1`));
+    assert.deepEqual(new Set(statuses), new Set([401]));
+    assert.equal(await attempt(from('203.0.113.40'), '83920417'), 429);
+    t.mock.timers.tick(60 * 60 * 1000);
+    assert.equal(await attempt(from('203.0.113.40'), '83920417'), 200);
+});
+
+test('sign-in: the log never has the passcode or a full IPv6 address', async (t) => {
+    const warn = freshLimits(t);
+    await attempt(from('2001:db8:3:1:aaaa:bbbb:cccc:dddd'));
+    const logged = warn.mock.calls.flatMap((call) => call.arguments).join(' ');
+    assert.match(logged, /Failed admin sign-in/);
+    assert.doesNotMatch(logged, new RegExp(`${WRONG}|bbbb`));
 });

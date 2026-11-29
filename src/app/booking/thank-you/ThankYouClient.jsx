@@ -57,11 +57,11 @@ export default function ThankYouClient() {
                         lineHeight: 1.7,
                         marginBottom: '35px',
                     }}>
-                        Your booking request has been received successfully. Our team will review your details and get back to you <strong>within minutes</strong>.
+                        Your booking request has been received successfully. Our team will review your details. We&rsquo;ll give you an estimated arrival time when we speak.
                     </p>
 
                     {/* Info Cards */}
-                    <div style={{
+                    <div className="thank-you-grid" style={{
                         display: 'grid',
                         gridTemplateColumns: 'repeat(3, 1fr)',
                         gap: '16px',
@@ -75,8 +75,8 @@ export default function ThankYouClient() {
                             border: '1px solid #eef0f4',
                         }}>
                             <Clock size={28} color="#ed4705" style={{ marginBottom: '10px' }} />
-                            <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#121212', marginBottom: '4px' }}>Quick Response</h3>
-                            <p style={{ fontSize: '0.8rem', color: '#888', margin: 0 }}>We'll call you back within minutes</p>
+                            <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#121212', marginBottom: '4px' }}>Arrival Time</h3>
+                            <p style={{ fontSize: '0.8rem', color: '#888', margin: 0 }}>We&rsquo;ll give you an estimate when we speak</p>
                         </div>
                         <div style={{
                             background: '#fff',

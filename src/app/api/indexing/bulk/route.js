@@ -1,12 +1,10 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { submitUrlToGoogle } from '@/lib/googleIndexing';
+import { indexingOffResult, INDEXING_OFF_MESSAGE } from '@/lib/googleIndexing';
 import { getSiteUrl } from '@/lib/siteUrl';
 import { adminGuard } from '@/lib/adminSession';
 
 const SITE_URL = getSiteUrl();
-const DAILY_LIMIT = 200;          // Google's per-project per-day cap
-const DEFAULT_BATCH = 50;         // per-request batch size
 const CORE_PAGES = ['/', '/areas', '/about-us', '/contact-us', '/booking'];
 
 // Build the full list of URLs we care about: core pages + all active areas.
@@ -42,26 +40,18 @@ async function getStats(db) {
         };
     });
 
-    // Count submissions in last 24h toward quota
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const recent24h = await db.collection('indexing_submissions').countDocuments({
-        last_attempt_at: { $gte: since },
-    });
-
     return {
         total: all.length,
         submitted,
         failed,
         pending,
-        recent24h,
-        dailyLimit: DAILY_LIMIT,
         items,
     };
 }
 
 /**
  * GET /api/indexing/bulk
- * Returns current status + per-URL detail.
+ * Returns the past submission history + per-URL detail.
  */
 export async function GET(request) {
     const denied = await adminGuard(request);
@@ -70,7 +60,12 @@ export async function GET(request) {
     try {
         const { db } = await connectToDatabase();
         const stats = await getStats(db);
-        return NextResponse.json({ success: true, ...stats });
+        return NextResponse.json({
+            success: true,
+            ...stats,
+            submissionDisabled: true,
+            message: INDEXING_OFF_MESSAGE,
+        });
     } catch (e) {
         return NextResponse.json({ success: false, error: e.message }, { status: 500 });
     }
@@ -78,111 +73,18 @@ export async function GET(request) {
 
 /**
  * POST /api/indexing/bulk
- * Body: { batchSize?: number, action?: 'run' | 'reset' | 'retry-failed' }
- *
- * - run (default): submit next N pending URLs
- * - reset: clear all submission history so everything is pending again
- * - retry-failed: mark failed URLs as pending so they're tried next run
+ * Submission is off (see lib/googleIndexing.js), so run, retry-failed and
+ * reset all do nothing. The last two used to delete records; the history is
+ * now kept. The admin screen no longer calls this, but a tab left open might:
+ * it shows `error` after a run and `message` after the other two.
  */
 export async function POST(request) {
     const denied = await adminGuard(request);
     if (denied) return denied;
 
-    try {
-        const body = await request.json().catch(() => ({}));
-        const action = body.action || 'run';
-        const { db } = await connectToDatabase();
-        const col = db.collection('indexing_submissions');
-
-        if (action === 'reset') {
-            const res = await col.deleteMany({});
-            return NextResponse.json({ success: true, message: `Reset ${res.deletedCount} records` });
-        }
-
-        if (action === 'retry-failed') {
-            const res = await col.deleteMany({ status: 'failed' });
-            return NextResponse.json({ success: true, message: `Cleared ${res.deletedCount} failed records` });
-        }
-
-        // action === 'run': submit next batch
-        const batchSize = Math.min(Math.max(Number(body.batchSize) || DEFAULT_BATCH, 1), DAILY_LIMIT);
-        const allUrls = await buildUrlList(db);
-        const submittedDocs = await col.find({ status: 'submitted' }).project({ url: 1 }).toArray();
-        const alreadyDone = new Set(submittedDocs.map((d) => d.url));
-        const pending = allUrls.filter((u) => !alreadyDone.has(u));
-
-        if (pending.length === 0) {
-            return NextResponse.json({
-                success: true,
-                message: 'Nothing to submit — all URLs already submitted.',
-                submitted: 0,
-                failed: 0,
-                quotaHit: false,
-                remaining: 0,
-            });
-        }
-
-        const todo = pending.slice(0, batchSize);
-        let ok = 0, fail = 0, quotaHit = false;
-        const errors = [];
-
-        for (const url of todo) {
-            const result = await submitUrlToGoogle(url, 'URL_UPDATED');
-            if (result.success) {
-                await col.updateOne(
-                    { url },
-                    {
-                        $set: {
-                            url,
-                            status: 'submitted',
-                            error: null,
-                            submitted_at: new Date(),
-                            last_attempt_at: new Date(),
-                        },
-                        $inc: { attempts: 1 },
-                    },
-                    { upsert: true },
-                );
-                ok++;
-            } else {
-                await col.updateOne(
-                    { url },
-                    {
-                        $set: {
-                            url,
-                            status: 'failed',
-                            error: result.error || 'Unknown error',
-                            last_attempt_at: new Date(),
-                        },
-                        $inc: { attempts: 1 },
-                    },
-                    { upsert: true },
-                );
-                fail++;
-                errors.push({ url, error: result.error });
-
-                const msg = (result.error || '').toLowerCase();
-                if (msg.includes('quota') || msg.includes('rate limit') || msg.includes('exhaust')) {
-                    quotaHit = true;
-                    break;
-                }
-            }
-            await new Promise((r) => setTimeout(r, 200));
-        }
-
-        const remaining = pending.length - ok;
-        return NextResponse.json({
-            success: true,
-            submitted: ok,
-            failed: fail,
-            quotaHit,
-            remaining,
-            errors: errors.slice(0, 10),
-            message: quotaHit
-                ? `Stopped at quota. Submitted ${ok}, failed ${fail}. Try again tomorrow.`
-                : `Submitted ${ok}, failed ${fail}. ${remaining} pending.`,
-        });
-    } catch (e) {
-        return NextResponse.json({ success: false, error: e.message }, { status: 500 });
-    }
+    const message = `${INDEXING_OFF_MESSAGE} The submission history has not been changed.`;
+    return NextResponse.json(
+        { success: false, ...indexingOffResult(), message, error: message },
+        { status: 410 }
+    );
 }

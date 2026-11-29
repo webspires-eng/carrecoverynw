@@ -1,30 +1,25 @@
 import Link from 'next/link';
 import { connectToDatabase } from '@/lib/db';
+import { currentAreaSlugs } from '@/lib/areaRedirects';
+import { readAreaList } from '@/lib/areas';
 import '../styles/sections/nearby-areas.css';
 
 async function fetchAreasBySlugs(slugs) {
     if (!slugs || slugs.length === 0) return [];
-    try {
-        const { db } = await connectToDatabase();
-        const docs = await db
-            .collection('areas')
-            .find(
-                { slug: { $in: slugs }, is_active: true },
-                { projection: { _id: 0, slug: 1, name: 1, county: 1 } }
-            )
-            .toArray();
-        const bySlug = new Map(docs.map((d) => [d.slug, d]));
-        return slugs.map((s) => bySlug.get(s)).filter(Boolean);
-    } catch (err) {
-        console.error('NearbyAreasSection: failed to load slugs', err);
-        return [];
-    }
+    const { db } = await connectToDatabase();
+    const docs = await db
+        .collection('areas')
+        .find(
+            { slug: { $in: slugs }, is_active: true },
+            { projection: { _id: 0, slug: 1, name: 1, county: 1 } }
+        )
+        .toArray();
+    const bySlug = new Map(docs.map((d) => [d.slug, d]));
+    return slugs.map((s) => bySlug.get(s)).filter(Boolean);
 }
 
 export default async function NearbyAreasSection({ currentSlug, currentName, nearbyAreasSlugs }) {
-    const items = await fetchAreasBySlugs(
-        (nearbyAreasSlugs || []).filter((s) => s && s !== currentSlug)
-    );
+    const items = await readAreaList(() => fetchAreasBySlugs(currentAreaSlugs(nearbyAreasSlugs, currentSlug)));
     if (items.length === 0) return null;
 
     return (
@@ -35,7 +30,7 @@ export default async function NearbyAreasSection({ currentSlug, currentName, nea
                     <h2>Also Covering Nearby Areas</h2>
                     <p>
                         Our recovery team covers <strong>{currentName}</strong> and all surrounding
-                        locations — 24/7, with the same rapid response times.
+                        locations, 24/7.
                     </p>
                 </div>
                 <div className="nearby-areas-grid">

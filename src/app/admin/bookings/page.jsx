@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
     MapPin, Wrench, MessageSquare, Trash2,
@@ -8,9 +8,10 @@ import {
     Sparkles, CheckCheck, Truck, CheckCircle2, XCircle,
     ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Plus, X, AlertCircle,
     Ban, Pencil, PoundSterling, Car, User, StickyNote,
-    Route, History, Copy, Check
+    Route, History, Copy, Check, Phone, PhoneMissed
 } from 'lucide-react';
 import { loadGoogleMaps } from '../../../lib/googleMapsLoader';
+import { bookingForAdmin, draftForAdmin, phoneLinks, toText } from '../../../lib/bookingInput';
 import '../../../styles/admin.css';
 
 const STATUS_META = {
@@ -127,7 +128,7 @@ function bookingSummary(booking) {
 }
 
 function initialsOf(name) {
-    return (name || '?')
+    return (toText(name) || '?')
         .split(' ')
         .filter(Boolean)
         .map(w => w[0])
@@ -150,8 +151,172 @@ function StatusBadge({ status }) {
     );
 }
 
+// New bookings the office may not have been emailed about.
+function AlertProblems({ problems }) {
+    if (!problems.total) return null;
+    return (
+        <div
+            role="alert"
+            style={{
+                background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c',
+                borderRadius: 12, padding: '14px 16px', marginBottom: 16, fontSize: '0.9rem',
+            }}
+        >
+            <strong style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <AlertCircle size={16} style={{ flexShrink: 0 }} />
+                {problems.total} new {problems.total === 1 ? 'booking' : 'bookings'} with a failed or unconfirmed alert email. Call the customer, then change the status.
+            </strong>
+            <ul style={{ margin: '8px 0 0', paddingLeft: 24 }}>
+                {problems.data.map((booking) => {
+                    const { tel } = phoneLinks(booking.phone);
+                    return (
+                        <li key={booking.id} style={{ marginTop: 4, overflowWrap: 'anywhere' }}>
+                            {booking.name || 'Unnamed'} · {booking.pickupLocation || 'No pickup'} ·{' '}
+                            {tel
+                                ? <a href={tel} style={{ color: 'inherit', fontWeight: 700 }}>Call {booking.phone}</a>
+                                : (booking.phone || 'No phone number')}
+                        </li>
+                    );
+                })}
+            </ul>
+            {problems.total > problems.data.length && (
+                <p style={{ margin: '8px 0 0' }}>Showing the newest {problems.data.length}.</p>
+            )}
+        </div>
+    );
+}
+
+const UNFINISHED_BUTTON = {
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+    minHeight: 44, padding: '8px 14px', borderRadius: 10, border: '1px solid #e2e8f0',
+    background: '#fff', color: '#334155', fontSize: '0.86rem', fontWeight: 600,
+    textDecoration: 'none', cursor: 'pointer', flex: '1 1 130px',
+};
+
+// Forms that customers started but haven't sent. Kept apart from bookings.
+function UnfinishedList({ unfinished, busyId, onContacted, onDelete, onRetry, formatDate }) {
+    const { data, total, loading, error } = unfinished;
+    return (
+        <>
+            <div
+                role="note"
+                style={{
+                    background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e',
+                    borderRadius: 12, padding: '12px 16px', marginBottom: 16, fontSize: '0.88rem', lineHeight: 1.5,
+                }}
+            >
+                <strong>These are not confirmed bookings.</strong> These customers started the form but haven&rsquo;t sent it, and some may still be filling it in. Only use these details to call them about this recovery.
+            </div>
+
+            {error && (
+                <div role="alert" className="bk-modal-error" style={{ marginBottom: 16, flexWrap: 'wrap' }}>
+                    <AlertCircle size={15} />
+                    {error}
+                    <button type="button" style={{ ...UNFINISHED_BUTTON, flex: '0 0 auto' }} onClick={onRetry}>Try again</button>
+                </div>
+            )}
+
+            {loading && data.length === 0 ? (
+                <div className="loading">
+                    <div className="loading-spinner"></div>
+                    <p>Loading unfinished bookings…</p>
+                </div>
+            ) : data.length === 0 && !error ? (
+                <div className="empty-state">
+                    <div className="empty-state-icon"><PhoneMissed size={48} strokeWidth={1.5} /></div>
+                    <h3>No unfinished bookings</h3>
+                    <p>Forms started with a valid phone number but not sent will appear here.</p>
+                </div>
+            ) : (
+                <div className="bk-list">
+                    {data.map((draft) => {
+                        const { tel, whatsapp } = phoneLinks(draft.phone);
+                        const busy = busyId === draft.id;
+                        const details = [
+                            ['Phone', draft.phone || '—'],
+                            ['Last updated', formatDate(draft.updated_at)],
+                            ['Alert email', draft.alert.text, draft.alert.problem],
+                            ['Contacted', draft.contacted_at && formatDate(draft.contacted_at)],
+                            ['Pickup', draft.pickupLocation],
+                            ['Drop-off', draft.dropoffLocation],
+                            ['Service', draft.serviceType],
+                            ['Reg number', draft.registrationNumber],
+                            ['Vehicle', [draft.vehicleMake, draft.vehicleModel].filter(Boolean).join(' ')],
+                            ['Email', draft.email],
+                            ['Message', draft.message],
+                        ].filter(([, value]) => value);
+
+                        return (
+                            <article
+                                key={draft.id}
+                                className="bk-card"
+                                style={{ '--bk-accent': draft.contacted_at ? '#16a34a' : '#d97706', padding: 16 }}
+                            >
+                                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                                    <strong style={{ overflowWrap: 'anywhere' }}>{draft.name || 'No name yet'}</strong>
+                                    <span
+                                        className="bk-status-badge"
+                                        style={{ background: '#fffbeb', color: '#92400e', borderColor: '#fde68a' }}
+                                    >
+                                        Unfinished
+                                    </span>
+                                </div>
+                                <dl
+                                    style={{
+                                        display: 'grid', gap: 12, margin: '0 0 14px',
+                                        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
+                                    }}
+                                >
+                                    {details.map(([label, value, problem]) => (
+                                        <div key={label} style={{ minWidth: 0 }}>
+                                            <dt className="bk-detail-label">{label}</dt>
+                                            <dd
+                                                className="bk-detail-value"
+                                                style={{
+                                                    margin: 0, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap',
+                                                    ...(problem ? { color: '#dc2626', fontWeight: 700 } : {}),
+                                                }}
+                                            >
+                                                {value}
+                                            </dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                                    {tel && (
+                                        <a href={tel} style={{ ...UNFINISHED_BUTTON, background: '#2563eb', borderColor: '#2563eb', color: '#fff' }}>
+                                            <Phone size={15} /> Call
+                                        </a>
+                                    )}
+                                    {whatsapp && (
+                                        <a href={whatsapp} target="_blank" rel="noopener noreferrer" style={{ ...UNFINISHED_BUTTON, background: '#15803d', borderColor: '#15803d', color: '#fff' }}>
+                                            <MessageSquare size={15} /> WhatsApp
+                                        </a>
+                                    )}
+                                    {!draft.contacted_at && (
+                                        <button type="button" disabled={busy} onClick={() => onContacted(draft.id)} style={UNFINISHED_BUTTON}>
+                                            <Check size={15} /> Mark as contacted
+                                        </button>
+                                    )}
+                                    <button type="button" disabled={busy} onClick={() => onDelete(draft.id)} style={{ ...UNFINISHED_BUTTON, color: '#dc2626' }}>
+                                        <Trash2 size={15} /> Delete
+                                    </button>
+                                </div>
+                            </article>
+                        );
+                    })}
+                    {total > data.length && <p>Showing the newest {data.length} of {total}.</p>}
+                </div>
+            )}
+        </>
+    );
+}
+
 export default function AdminBookings() {
+    const [unfinished, setUnfinished] = useState({ data: [], total: 0, loading: true, error: '' });
+    const [busyDraftId, setBusyDraftId] = useState(null);
     const [bookings, setBookings] = useState([]);
+    const [alertProblems, setAlertProblems] = useState({ total: 0, data: [] });
     const [counts, setCounts] = useState({ total: 0, revenue: 0 });
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
@@ -425,7 +590,13 @@ export default function AdminBookings() {
             const data = await res.json();
             if (data.success) {
                 // page 1 replaces the list; "Show more" appends the next page
-                setBookings(prev => (page > 1 ? [...prev, ...data.data] : data.data));
+                // Old records can hold anything, so make every field safe to show.
+                const rows = data.data.map(bookingForAdmin);
+                setBookings(prev => (page > 1 ? [...prev, ...rows] : rows));
+                setAlertProblems({
+                    total: data.alertProblems?.total || 0,
+                    data: (data.alertProblems?.data || []).map(bookingForAdmin),
+                });
                 setPagination(data.pagination);
                 if (data.counts) setCounts(data.counts);
             }
@@ -436,9 +607,45 @@ export default function AdminBookings() {
     };
 
     useEffect(() => {
-        if (statusFilter === 'drafts') return;   // drafts live in localStorage, not the API
+        // Drafts live in localStorage and unfinished bookings have their own API
+        if (statusFilter === 'drafts' || statusFilter === 'unfinished') return;
         fetchBookings();
     }, [page, search, statusFilter]);
+
+    // Loaded with the page for the tab's count, and again when the tab is opened
+    const loadUnfinished = useCallback(async () => {
+        let next = { error: 'Could not load unfinished bookings.' };
+        try {
+            const res = await fetch('/api/admin/drafts');
+            const data = await res.json();
+            if (data.success) next = { data: data.data.map(row => draftForAdmin(row)), total: data.total, error: '' };
+        } catch { /* the message above is shown */ }
+        setUnfinished(prev => ({ ...prev, ...next, loading: false }));
+    }, []);
+
+    const onUnfinishedTab = statusFilter === 'unfinished';
+    useEffect(() => {
+        const timer = setTimeout(loadUnfinished, 0);
+        return () => clearTimeout(timer);
+    }, [onUnfinishedTab, loadUnfinished]);
+
+    const changeUnfinished = async (id, method) => {
+        setBusyDraftId(id);
+        try {
+            const res = await fetch(`/api/admin/drafts/${id}`, { method });
+            const data = await res.json();
+            if (!data.success) alert(data.error || 'Could not save the change. Please try again.');
+        } catch {
+            alert('Could not save the change. Please try again.');
+        }
+        await loadUnfinished();
+        setBusyDraftId(null);
+    };
+
+    const deleteUnfinished = (id) => {
+        if (!confirm('Permanently delete these unfinished details? This cannot be undone.')) return;
+        changeUnfinished(id, 'DELETE');
+    };
 
     const handleStatusChange = async (id, newStatus) => {
         try {
@@ -708,11 +915,12 @@ export default function AdminBookings() {
 
     const TABS = [
         { key: 'all', label: 'All', count: counts.total || 0 },
+        { key: 'unfinished', label: 'Unfinished', count: unfinished.total },
         { key: 'drafts', label: 'Drafts', count: drafts.length },
         ...STATUS_KEYS.map(k => ({ key: k, label: STATUS_META[k].label, count: counts[k] || 0 })),
     ].filter(tab =>
         // Hide empty tabs, but always keep "All" and never hide the active tab
-        tab.key === 'all' || tab.count > 0 || statusFilter === tab.key
+        tab.key === 'all' || tab.key === 'unfinished' || tab.count > 0 || statusFilter === tab.key
     );
 
     return (
@@ -752,6 +960,8 @@ export default function AdminBookings() {
                         </button>
                     </div>
                 </header>
+
+                <AlertProblems problems={alertProblems} />
 
                 {/* Stats */}
                 <div className="bk-stats">
@@ -808,7 +1018,16 @@ export default function AdminBookings() {
                 </div>
 
                 {/* List */}
-                {statusFilter === 'drafts' ? (
+                {statusFilter === 'unfinished' ? (
+                    <UnfinishedList
+                        unfinished={unfinished}
+                        busyId={busyDraftId}
+                        onContacted={(id) => changeUnfinished(id, 'PATCH')}
+                        onDelete={deleteUnfinished}
+                        onRetry={loadUnfinished}
+                        formatDate={formatDate}
+                    />
+                ) : statusFilter === 'drafts' ? (
                     drafts.length === 0 ? (
                         <div className="empty-state">
                             <div className="empty-state-icon">
@@ -827,19 +1046,19 @@ export default function AdminBookings() {
                                                 {initialsOf(d.form?.name)}
                                             </div>
                                             <div className="bk-customer-name">
-                                                {d.form?.name || 'Untitled draft'}
+                                                {toText(d.form?.name) || 'Untitled draft'}
                                             </div>
                                         </div>
                                         <div className="bk-cell bk-cell--route">
                                             <div className="bk-route-from">
                                                 <MapPin size={13} />
-                                                <span>{d.form?.pickupLocation || 'No pickup yet'}</span>
+                                                <span>{toText(d.form?.pickupLocation) || 'No pickup yet'}</span>
                                             </div>
                                         </div>
                                         <div className="bk-cell bk-cell--service">
                                             <div className="bk-service-name">
                                                 <Wrench size={13} />
-                                                <span>{d.form?.serviceType || '—'}</span>
+                                                <span>{toText(d.form?.serviceType) || '—'}</span>
                                             </div>
                                         </div>
                                         <div className="bk-cell bk-cell--date">
@@ -878,6 +1097,7 @@ export default function AdminBookings() {
                             const isExpanded = expandedId === booking.id;
                             const m = STATUS_META[booking.status] || STATUS_META.new;
                             const priceLabel = formatMoney(booking.price);
+                            const { tel } = phoneLinks(booking.phone);
 
                             return (
                                 <article
@@ -903,6 +1123,9 @@ export default function AdminBookings() {
                                                 {booking.name || 'Unnamed'}
                                                 {booking.source === 'manual' && (
                                                     <span className="bk-source-tag">M</span>
+                                                )}
+                                                {booking.alert?.problem && (
+                                                    <AlertCircle size={15} color="#dc2626" role="img" aria-label="Alert email problem" />
                                                 )}
                                             </div>
                                         </div>
@@ -954,10 +1177,25 @@ export default function AdminBookings() {
                                             <div className="bk-details-grid">
                                                 <div className="bk-detail">
                                                     <div className="bk-detail-label">Phone</div>
-                                                    <a className="bk-detail-value bk-link" href={`tel:${booking.phone}`}>
-                                                        {booking.phone}
-                                                    </a>
+                                                    {tel ? (
+                                                        <a className="bk-detail-value bk-link" href={tel}>
+                                                            {booking.phone}
+                                                        </a>
+                                                    ) : (
+                                                        <div className="bk-detail-value">{booking.phone || '—'}</div>
+                                                    )}
                                                 </div>
+                                                {booking.alert && (
+                                                    <div className="bk-detail">
+                                                        <div className="bk-detail-label">Alert Email</div>
+                                                        <div
+                                                            className="bk-detail-value"
+                                                            style={booking.alert.problem ? { color: '#dc2626', fontWeight: 700 } : undefined}
+                                                        >
+                                                            {booking.alert.text}
+                                                        </div>
+                                                    </div>
+                                                )}
                                                 <div className="bk-detail">
                                                     <div className="bk-detail-label">Booked</div>
                                                     <div className="bk-detail-value">{formatDate(booking.created_at)}</div>
@@ -992,7 +1230,7 @@ export default function AdminBookings() {
                                                         <div className="bk-detail-value">{ROLLING_LABEL[booking.isRolling]}</div>
                                                     </div>
                                                 )}
-                                                {booking.passengers != null && booking.passengers !== '' && (
+                                                {booking.passengers !== '' && (
                                                     <div className="bk-detail">
                                                         <div className="bk-detail-label">Passengers</div>
                                                         <div className="bk-detail-value">{booking.passengers}</div>
@@ -1088,7 +1326,7 @@ export default function AdminBookings() {
                     </div>
                 )}
 
-                {statusFilter !== 'drafts' && page < pagination.totalPages && (
+                {statusFilter !== 'drafts' && statusFilter !== 'unfinished' && page < pagination.totalPages && (
                     <div className="bk-load-more">
                         <button type="button" onClick={() => setPage(p => p + 1)} disabled={loading}>
                             {loading ? 'Loading…' : 'Show more bookings'}
@@ -1254,7 +1492,7 @@ export default function AdminBookings() {
                                             {dvlaStatus === 'error' && (
                                                 <small className="bk-field-error">
                                                     <AlertCircle size={13} />
-                                                    Vehicle not found — enter make &amp; model manually.
+                                                    Vehicle not found, or lookup unavailable. Enter make &amp; model manually.
                                                 </small>
                                             )}
                                             {dvlaInfo && (

@@ -12,7 +12,7 @@ export default function ExtraContentSection({ content, location, majorRoads = []
     let processedContent = stringContent.replace(/\{\{location\}\}/g, location || '');
 
     // Replace {{majorRoads}}
-    const roadsText = Array.isArray(majorRoads) ? majorRoads.join(', ') : (majorRoads || '');
+    const roadsText = (Array.isArray(majorRoads) ? majorRoads.join(', ') : majorRoads) || 'nearby main roads';
     processedContent = processedContent.replace(/\{\{majorRoads\}\}/g, roadsText);
 
     return (

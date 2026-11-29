@@ -177,6 +177,20 @@
   color: #bbb;
 }
 
+/* The thick edge and the error's icon show a problem without relying on colour.
+   The margin keeps the error in view when focus scrolls to the field. */
+.form-group [aria-invalid="true"],
+.form-group [aria-invalid="true"]:focus {
+  border-color: #b42318;
+  border-left-width: 8px;
+  padding-left: 10px;
+  scroll-margin-bottom: 110px;
+}
+
+.form-group [aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 4px rgba(180, 35, 24, 0.25);
+}
+
 .form-group textarea {
   resize: vertical;
   min-height: 100px;
@@ -652,9 +666,14 @@
    FORM HELPERS
    ======================================== */
 .form-hint {
-  color: #94a3b8;
+  color: #475569;
   font-size: 0.8rem;
   margin-top: 2px;
+}
+
+.form-hint a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .form-error {
@@ -665,6 +684,20 @@
   font-size: 0.82rem;
   font-weight: 500;
   margin-top: 6px;
+}
+
+.form-error svg {
+  flex-shrink: 0;
+}
+
+/* Only for screen readers. */
+.bk-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .form-optional {
@@ -760,6 +793,12 @@
 
 .bk-reg-input input {
   font-size: 1.1rem !important;
+}
+
+/* Under the plate: below the button's row, or between them on a phone. */
+.bk-reg-input .form-error {
+  grid-column: 1 / -1;
+  order: 1;
 }
 
 /* ========================================
@@ -903,6 +942,10 @@
 
   .bk-reg-input {
     grid-template-columns: 1fr;
+  }
+
+  .bk-reg-input .form-error {
+    order: 0;
   }
 
   .bk-actions {

@@ -19,12 +19,13 @@ export default async function Footer({ settings: settingsProp }) {
                             CAR <span>RECOVERY</span>
                         </div>
                         <p className="brand-desc">
-                            The UK's most reliable 24/7 vehicle recovery and breakdown service.
-                            We get you back on the road safely and swiftly, no matter the time or place.
+                            A 24/7 vehicle recovery and breakdown service.
+                            Call us at any time, day or night.
                         </p>
+                        <p className="brand-desc">Based in Romford, covering the whole UK</p>
                         <div className="trust-badge">
                             <ShieldCheck size={20} className="text-orange" />
-                            <span>Fully Insured & Certified</span>
+                            <span>Fully Insured</span>
                         </div>
                     </div>
 
@@ -54,20 +55,14 @@ export default async function Footer({ settings: settingsProp }) {
                             <Phone size={20} fill="white" />
                             {displayPhone}
                         </Link>
-                        <p className="cta-note">Average arrival time: 15-30 mins</p>
-                        <div className="dmca-badge">
-                            <img
-                                src="https://images.dmca.com/Badges/dmca_protected_sml_120n.png?ID=your-id-here"
-                                alt="DMCA.com Protection Status"
-                            />
-                        </div>
+                        <p className="cta-note">We&apos;ll give you an estimated arrival time when you call</p>
                     </div>
                 </div>
 
                 <div className="footer-divider"></div>
 
                 <div className="footer-bottom">
-                    <p>© {currentYear} {business_name || 'Car Recovery NW'}. All rights reserved.</p>
+                    <p>© {currentYear} {business_name || 'Car Recovery UK'}. All rights reserved.</p>
                     <div className="footer-legal">
                         <span>Designed for Reliability</span>
                     </div>

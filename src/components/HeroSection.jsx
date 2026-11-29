@@ -7,7 +7,7 @@ import { CircleCheck, CalendarCheck, Phone } from "lucide-react";
 
 import { useSettings } from "@/components/SettingsProvider";
 
-export default function HeroSection({ location = "West Midlands", title = "", intro = "" }) {
+export default function HeroSection({ location = "Your Area", title = "", intro = "" }) {
     const { phone } = useSettings();
     const [isSticky, setIsSticky] = useState(false);
 
@@ -30,12 +30,12 @@ export default function HeroSection({ location = "West Midlands", title = "", in
     }, []);
 
     const features = [
-        "Rapid Response Time",
+        "Arrival Estimate When You Call",
         "Transparent Pricing",
-        "Latest Tow Trucks",
+        "Flatbed Recovery",
         "Trusted & Reliable Service",
         "24/7 Car Recovery Service",
-        "Damage-Free Car Recovery",
+        "Careful Vehicle Loading",
     ];
 
     return (
@@ -86,7 +86,7 @@ export default function HeroSection({ location = "West Midlands", title = "", in
                             Book Now Online
                         </Link>
                         <div className="contact-button">
-                            <p>Arrive in less than 15 Mins</p>
+                            <p>Arrival estimate when you call</p>
                             <p style={{ fontSize: '10px', color: '#666', marginTop: '2px' }}>*Arrival times depend on traffic and exact location.</p>
                         </div>
                         <div className="reviews-wrapper">
@@ -102,9 +102,10 @@ export default function HeroSection({ location = "West Midlands", title = "", in
                         src="https://storage.googleapis.com/msgsndr/XC3tce6DM0fYi7gpF790/media/6983318545998675693c6ba8.jpg"
                         alt={`Car recovery service in ${location}`}
                         width={800}
-                        height={600}
+                        height={533}
                         className="hero-image"
-                        priority
+                        loading="eager"
+                        fetchPriority="high"
                     />
                 </div>
             </section>

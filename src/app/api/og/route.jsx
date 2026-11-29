@@ -84,7 +84,7 @@ export async function GET(request) {
             </div>
             
             <div style={{ display: 'flex', alignItems: 'center', fontSize: 32, fontWeight: 700, color: '#444' }}>
-              <span style={{ color: '#ed4705', marginRight: '10px' }}>⚡</span> Fast Emergency Response
+              <span style={{ color: '#ed4705', marginRight: '10px' }}>⚡</span> 24/7 Emergency Recovery
             </div>
           </div>
         </div>

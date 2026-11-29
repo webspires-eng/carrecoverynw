@@ -7,25 +7,22 @@ import { useParams } from 'next/navigation';
 import RichTextEditor from '@/components/RichTextEditor';
 import NearbyAreasPreview, { RebuildAreaLinksButton } from '@/components/admin/NearbyAreasPreview';
 import { Wrench, Car } from 'lucide-react';
+import { RECOVERY_EXAMPLES } from '@/components/recoveryCards';
 import '../../../../../styles/admin.css';
 
 const DEFAULT_SERVICES_LIST = [
-    { title: "Emergency Breakdown Recovery", description: "Available 24/7, our emergency recovery team handles breakdowns, accidents, and roadside issues across {{location}} & outskirts." },
-    { title: "Roadside Assistance", description: "Quick fixes for flat tyres, jump starts, and minor mechanical issues to get you moving again fast." },
-    { title: "Vehicle Transportation", description: "Safe, fully insured door-to-door transport for cars, vans, and motorcycles locally or nationwide." },
-    { title: "Jump Start Service", description: "Fast battery revival service available 24/7. We'll get you started or recover you to a garage." },
-    { title: "Low Vehicle Recovery", description: "Specialist flatbed trucks and ramps for sports cars, lowered vehicles, and luxury cars — damage-free guaranteed." },
-    { title: "Motorway Recovery ({{majorRoads}})", description: "Priority dispatch for motorway breakdowns. We understand the urgency and safety risks involved." }
+    { title: "Emergency Breakdown Recovery", description: "24/7 recovery for breakdowns, accidents, and roadside issues across {{location}} & outskirts." },
+    { title: "Roadside Assistance", description: "Roadside help with flat tyres, jump starts, and minor mechanical issues." },
+    { title: "Vehicle Transportation", description: "Door-to-door transport for cars, vans, and motorcycles, locally or nationwide." },
+    { title: "Jump Start Service", description: "24/7 jump starts. If your vehicle still won't start, we can recover it to a garage." },
+    { title: "Low Vehicle Recovery", description: "Flatbed recovery for sports cars, lowered vehicles, and luxury cars. Tell us about low bumpers or body kits when you call." },
+    { title: "Motorway Recovery ({{majorRoads}})", description: "Recovery for motorway breakdowns. If you are in danger or in a live lane, call 999 before you call us." }
 ];
 
-const DEFAULT_RECOVERIES_LIST = [
-    { type: "Flat Battery", location_text: "{{location}} City Centre", description: "Jump start provided for a stranded driver. Recovery to local garage completed within 45 mins.", status_text: "Updates via WhatsApp", icon_name: "Battery", color_theme: "yellow" },
-    { type: "Low Clearance", location_text: "{{location}}", description: "Specialized flatbed recovery for a sports car with low ground clearance. Damage-free loading guaranteed.", status_text: "Secure Transport", icon_name: "Car", color_theme: "blue" },
-    { type: "Motorway Breakdown", location_text: "{{majorRoads}}", description: "Emergency recovery from a live lane. Location pin confirmed and truck dispatched immediately.", status_text: "Safe Destination", icon_name: "Route", color_theme: "orange" },
-    { type: "Locked Wheels", location_text: "{{location}}", description: "Recovered a vehicle with seized brakes using specialized skates. Professional handling from start to finish.", status_text: "Damage-Free", icon_name: "Lock", color_theme: "green" },
-    { type: "Accident Recovery", location_text: "{{location}}", description: "Post-accident vehicle recovery to a secure storage facility. Coordinated with emergency services.", status_text: "24/7 Response", icon_name: "TriangleAlert", color_theme: "red" },
-    { type: "Transport", location_text: "{{location}} to London", description: "Pre-booked vehicle transportation for a classic car. Door-to-door service with full insurance coverage.", status_text: "Pre-booked", icon_name: "Truck", color_theme: "purple" }
-];
+// Generic examples, not real jobs. Use the same text as the public cards.
+const DEFAULT_RECOVERIES_LIST = RECOVERY_EXAMPLES.map(({ type, description, icon_name, color_theme }) => ({
+    type, location_text: "{{location}}", description, status_text: "", icon_name, color_theme,
+}));
 
 export default function EditAreaPage() {
     const router = useRouter();

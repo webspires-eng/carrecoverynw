@@ -1,22 +1,37 @@
 import { NextResponse, after } from 'next/server';
+import { ObjectId } from 'mongodb';
 import { connectToDatabase } from '@/lib/db';
-import { sendBookingEmail } from '@/lib/email';
 import { sendBookingPush } from '@/lib/push';
 import { requireAdmin } from '@/lib/adminSession';
 import { parsePaging, searchRegex } from '@/lib/queryGuards';
+import { checkRateLimit } from '@/lib/rateLimit';
+import { clientIp, isJsonRequest, readJsonObject } from '@/lib/requestGuards';
+import { submitPublicBooking } from '@/lib/bookingAlerts';
+import {
+    ALERT_STALE_MS, BOOKING_STATUSES, isRequestId, parseManualBooking, parsePublicBooking, readReplaces,
+} from '@/lib/bookingInput';
 
-// Whether the vehicle rolls. Anything that isn't a clear yes/no is stored as
-// null — "unknown" is a real answer for a job taken over the phone.
-function normaliseRolling(value) {
-    const v = String(value ?? '').trim().toLowerCase();
-    return v === 'yes' || v === 'no' ? v : null;
+const MAX_BODY_BYTES = 32 * 1024;
+
+// Per IP. Mobile networks put many customers behind one address, so these are
+// far above normal use and only slow down a flood. There is no overall limit:
+// a spammer could use it up and block real customers.
+const REQUEST_LIMIT = { max: 120, windowMs: 10 * 60 * 1000 };
+const BOOKING_LIMIT = { max: 30, windowMs: 10 * 60 * 1000 };
+
+const SAVED = 'Booking created successfully';
+const UNREADABLE = 'Your request could not be read. Please try again, or call us.';
+const NOT_TAKEN = 'We could not take your booking online. Please call us.';
+
+function refuse(error, status, extra = {}, headers = {}) {
+    return NextResponse.json({ success: false, error, ...extra }, { status, headers });
 }
 
-// Number of people travelling with the vehicle. Blank / nonsense becomes null.
-function normalisePassengers(value) {
-    if (value === null || value === undefined || value === '') return null;
-    const num = Number(value);
-    return Number.isInteger(num) && num >= 0 && num <= 99 ? num : null;
+function tooMany(retryAfter) {
+    return refuse(
+        'There have been a lot of requests from your connection. Please call us, or try again in a few minutes.',
+        429, {}, { 'Retry-After': String(retryAfter) }
+    );
 }
 
 // GET all bookings
@@ -51,7 +66,20 @@ export async function GET(request) {
             filter.status = status;
         }
 
-        const [rows, total, countsAgg] = await Promise.all([
+        // New bookings whose alert email failed or was never confirmed. Not
+        // filtered or paged, so the admin page can always show them.
+        const alertProblemFilter = {
+            status: 'new',
+            $or: [
+                { 'emailAlert.status': { $in: ['failed', 'unconfirmed'] } },
+                {
+                    'emailAlert.status': { $in: ['pending', 'sending', 'retrying'] },
+                    'emailAlert.updatedAt': { $lt: new Date(Date.now() - ALERT_STALE_MS) },
+                },
+            ],
+        };
+
+        const [rows, total, countsAgg, problemRows, alertProblemTotal] = await Promise.all([
             db.collection('bookings')
                 .find(filter)
                 .sort({ created_at: -1 })
@@ -61,19 +89,30 @@ export async function GET(request) {
             db.collection('bookings').countDocuments(filter),
             db.collection('bookings').aggregate([
                 { $group: { _id: '$status', count: { $sum: 1 }, revenue: { $sum: { $ifNull: ['$price', 0] } } } }
-            ]).toArray()
+            ]).toArray(),
+            db.collection('bookings')
+                .find(alertProblemFilter, { projection: { name: 1, phone: 1, pickupLocation: 1, emailAlert: 1 } })
+                .sort({ created_at: -1 })
+                .limit(20)
+                .toArray(),
+            db.collection('bookings').countDocuments(alertProblemFilter),
         ]);
 
-        const data = rows.map(row => ({
-            ...row,
-            id: row._id.toString()
-        }));
+        // requestHash is only used to recognise a repeated request.
+        const present = (row) => {
+            const shown = { ...row, id: String(row._id) };
+            delete shown.requestHash;
+            return shown;
+        };
+        const data = rows.map(present);
 
         // Global status counts (unfiltered) for the dashboard stat cards / tabs.
         // Revenue = total job value of completed bookings.
         const counts = { total: 0, revenue: 0 };
         for (const c of countsAgg) {
-            counts[c._id || 'new'] = (counts[c._id || 'new'] || 0) + c.count;
+            // The admin page shows an unknown status as "new", so count it there.
+            const key = BOOKING_STATUSES.includes(c._id) ? c._id : 'new';
+            counts[key] = (counts[key] || 0) + c.count;
             counts.total += c.count;
             if (c._id === 'completed') counts.revenue += c.revenue || 0;
         }
@@ -82,6 +121,7 @@ export async function GET(request) {
             success: true,
             data,
             counts,
+            alertProblems: { total: alertProblemTotal, data: problemRows.map(present) },
             pagination: {
                 page,
                 limit,
@@ -91,84 +131,109 @@ export async function GET(request) {
         });
     } catch (error) {
         console.error('Bookings GET error:', error);
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        return refuse('Could not load bookings. Please try again.', 500);
     }
 }
 
-// POST create new booking
+// POST create new booking: from the public form, or typed in by the admin
+// (manual: true), which needs an admin session.
 export async function POST(request) {
     try {
-        const body = await request.json();
-        const { name, phone, email, pickupLocation, dropoffLocation, serviceType, registrationNumber, vehicleMake, vehicleModel, isRolling, passengers, message, manual, status, price, bookingDate } = body;
+        // Before the limits, so another website can't use up a customer's.
+        if (!isJsonRequest(request)) return refuse(UNREADABLE, 415);
 
-        // Website submissions must be complete; manual admin bookings can be partial
-        if (!manual && (!name || !phone || !pickupLocation || !serviceType)) {
-            return NextResponse.json(
-                { success: false, error: 'Name, phone, pickup location, and service type are required' },
-                { status: 400 }
-            );
+        const admin = await requireAdmin(request);
+        const ip = admin.ok ? null : clientIp(request);
+
+        if (ip) {
+            const limit = checkRateLimit(`booking:request:${ip}`, REQUEST_LIMIT);
+            if (!limit.ok) return tooMany(limit.retryAfter);
         }
 
+        const read = await readJsonObject(request, MAX_BODY_BYTES);
+        if (!read.ok) {
+            return read.status === 413
+                ? refuse('Your request is too long. Please shorten it, or call us.', 413)
+                : refuse(UNREADABLE, 400);
+        }
+        const { body } = read;
+
+        if (body.manual) {
+            return admin.ok ? await createManualBooking(body) : refuse(admin.error, admin.status);
+        }
+
+        const parsed = parsePublicBooking(body);
+        if (!parsed.ok) return refuse(parsed.error, 400, { field: parsed.field });
+
+        // Pages opened before this was added don't send an ID, so make one.
+        const id = body.requestId ?? new ObjectId().toString();
+        if (!isRequestId(id)) return refuse(UNREADABLE, 400);
+
+        if (ip) {
+            const limit = checkRateLimit(`booking:new:${ip}`, BOOKING_LIMIT);
+            if (!limit.ok) return tooMany(limit.retryAfter);
+        }
+
+        const { booking } = parsed;
+        const { outcome, isNew, task } = await submitPublicBooking(id, booking, readReplaces(body.replaces, id));
+
+        // after() runs these once the reply has gone, so the customer never
+        // waits for them, and never sees them fail.
+        if (task) after(task);
+        if (isNew) {
+            after(() => sendBookingPush({
+                id, name: booking.name, pickupLocation: booking.pickupLocation, serviceType: booking.serviceType,
+            }));
+        }
+
+        if (outcome === 'saved') return NextResponse.json({ success: true, id, message: SAVED });
+        if (outcome === 'emailed') return NextResponse.json({ success: true, message: 'Booking received' });
+        if (outcome === 'conflict') {
+            return refuse('We could not match this request. Please try again, or call us.', 409, { code: 'new-id' });
+        }
+        return refuse(NOT_TAKEN, 503);
+    } catch (error) {
+        console.error('Bookings POST error:', error);
+        return refuse(NOT_TAKEN, 500);
+    }
+}
+
+async function createManualBooking(body) {
+    const parsed = parseManualBooking(body);
+    if (!parsed.ok) return refuse(parsed.error, 400);
+    const { booking, status, price, date } = parsed;
+
+    // Manual bookings can be backdated.
+    let createdAt = new Date();
+    if (date) {
+        createdAt = new Date(date);
+        // Date-only value: keep the current time of day rather than midnight
+        if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+            const now = new Date();
+            createdAt.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), 0);
+        }
+    }
+
+    try {
         const { db } = await connectToDatabase();
-
-        // Manual bookings can set a job value and backdate the booking
-        const parsedPrice = manual && price !== undefined && price !== null && price !== '' ? Number(price) : null;
-        let createdAt = new Date();
-        if (manual && bookingDate) {
-            const d = new Date(bookingDate);
-            if (!Number.isNaN(d.getTime())) {
-                // Date-only value: keep the current time of day rather than midnight
-                if (/^\d{4}-\d{2}-\d{2}$/.test(String(bookingDate))) {
-                    const now = new Date();
-                    d.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), 0);
-                }
-                createdAt = d;
-            }
-        }
-
         const result = await db.collection('bookings').insertOne({
-            name: name || null,
-            phone: phone || null,
-            email: email || null,
-            pickupLocation: pickupLocation || null,
-            dropoffLocation: dropoffLocation || null,
-            serviceType: serviceType || null,
-            registrationNumber: registrationNumber || null,
-            vehicleMake: vehicleMake || null,
-            vehicleModel: vehicleModel || null,
-            isRolling: normaliseRolling(isRolling),
-            passengers: normalisePassengers(passengers),
-            message: message || null,
-            status: manual && status ? status : 'new',
-            source: manual ? 'manual' : 'website',
-            price: parsedPrice !== null && !Number.isNaN(parsedPrice) && parsedPrice >= 0 ? parsedPrice : null,
+            ...booking,
+            status,
+            source: 'manual',
+            price,
             created_at: createdAt,
             updated_at: new Date(),
         });
+        const id = result.insertedId.toString();
 
-        const bookingId = result.insertedId.toString();
-
-        // Send email notification (fire-and-forget).
-        // Skip for admin-entered manual bookings — the business already knows about them.
-        if (!manual) {
-            sendBookingEmail({ name, phone, email, pickupLocation, dropoffLocation, serviceType, registrationNumber, vehicleMake, vehicleModel, isRolling: normaliseRolling(isRolling), passengers: normalisePassengers(passengers), message }).catch(err => {
-                console.error('[Bookings] Email notification failed:', err.message);
-            });
-        }
-
-        // Push the lead to the office phones. Unlike the email this also runs
-        // for manual bookings — whoever took the call isn't necessarily whoever
-        // is holding the phone. after() runs it once the response has gone back,
-        // so the customer never waits on it, and never sees it fail.
-        after(() => sendBookingPush({ id: bookingId, name, pickupLocation, serviceType }));
-
-        return NextResponse.json({
-            success: true,
-            id: bookingId,
-            message: 'Booking created successfully'
-        });
+        // No email: the business already knows about it. Push still runs,
+        // because whoever took the call may not be holding the phone.
+        after(() => sendBookingPush({
+            id, name: booking.name, pickupLocation: booking.pickupLocation, serviceType: booking.serviceType,
+        }));
+        return NextResponse.json({ success: true, id, message: SAVED });
     } catch (error) {
-        console.error('Bookings POST error:', error);
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        console.error('Manual booking error:', error);
+        return refuse('Could not save the booking. Please try again.', 500);
     }
 }

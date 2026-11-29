@@ -39,7 +39,7 @@ function ServiceDescription({ text, location }) {
 export default function HomeServicesSection({ location = "United Kingdom", majorRoads = [], services: dynamicServices = [] }) {
     const majorRoadsStr = (majorRoads && majorRoads.length > 0)
         ? majorRoads.slice(0, 3).join('/')
-        : "M6/M5/M42";
+        : "M1/M6/M25";
 
     const defaultServices = [
         {
@@ -48,7 +48,7 @@ export default function HomeServicesSection({ location = "United Kingdom", major
         },
         {
             title: "Roadside Assistance",
-            description: "Quick fixes for flat tyres, jump starts, and minor mechanical issues to get you moving again fast."
+            description: "Roadside help with flat tyres, jump starts, and minor mechanical issues."
         },
         {
             title: "Vehicle Transportation",
@@ -56,15 +56,15 @@ export default function HomeServicesSection({ location = "United Kingdom", major
         },
         {
             title: "Jump Start Service",
-            description: "Fast battery revival service available 24/7. We'll get you started or recover you to a garage."
+            description: "Battery help available 24/7. If a jump start does not work, we can recover your vehicle to a garage."
         },
         {
             title: "Low Vehicle Recovery",
-            description: "Specialist flatbed trucks and ramps for sports cars, lowered vehicles, and luxury cars — damage-free guaranteed."
+            description: "Specialist flatbed trucks and ramps that help protect sports cars, lowered vehicles, and luxury cars."
         },
         {
             title: `Motorway Recovery (${majorRoadsStr})`,
-            description: "Priority dispatch for motorway breakdowns. We understand the urgency and safety risks involved."
+            description: "Recovery for motorway breakdowns. We understand the safety risks involved."
         }
     ];
 

@@ -15,11 +15,11 @@ export default function HomeMapSection() {
 
     return (
         <section className="map-section">
-            <h2>Find Us / Service Area Map</h2>
+            <h2>Service Area Map</h2>
 
             <div className="map-container-grid">
                 <div className="nap-block">
-                    <h3>Official Business NAP</h3>
+                    <h3>Business Details</h3>
 
                     <div className="nap-item">
                         <div className="icon-circle"><Building2 size={24} /></div>
@@ -48,7 +48,7 @@ export default function HomeMapSection() {
                     <div className="nap-item">
                         <div className="icon-circle"><MapPin size={24} /></div>
                         <div>
-                            <h4>Primary Service Area</h4>
+                            <h4>Area We Cover</h4>
                             <p>{serviceAreaText}</p>
                         </div>
                     </div>

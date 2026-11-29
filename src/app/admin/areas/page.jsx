@@ -20,7 +20,6 @@ export default function AdminDashboard() {
     const [sortBy, setSortBy] = useState('created_at');
     const [sortOrder, setSortOrder] = useState('desc');
     const [viewMode, setViewMode] = useState('cards'); // 'cards' or 'table'
-    const [indexingStatus, setIndexingStatus] = useState({}); // { [areaId]: 'loading' | 'success' | 'error' }
     const [rebuildStatus, setRebuildStatus] = useState('idle'); // 'idle' | 'loading' | 'success' | 'error'
     const [rebuildResult, setRebuildResult] = useState(null);
     const [relinkStatus, setRelinkStatus] = useState({}); // { [areaId]: 'loading' | 'success' | 'error' }
@@ -94,27 +93,6 @@ export default function AdminDashboard() {
         } catch (error) {
             alert('Error deleting area');
         }
-    };
-
-    const handleIndex = async (area) => {
-        const siteUrl = window.location.origin;
-        const url = `${siteUrl}/areas/${area.slug}`;
-        setIndexingStatus(prev => ({ ...prev, [area.id]: 'loading' }));
-        try {
-            const res = await fetch('/api/indexing', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ url, type: 'URL_UPDATED' }),
-            });
-            const data = await res.json();
-            setIndexingStatus(prev => ({ ...prev, [area.id]: data.success ? 'success' : 'error' }));
-        } catch {
-            setIndexingStatus(prev => ({ ...prev, [area.id]: 'error' }));
-        }
-        // Reset status after 3 seconds
-        setTimeout(() => {
-            setIndexingStatus(prev => ({ ...prev, [area.id]: null }));
-        }, 3000);
     };
 
     const handleRebuildLinks = async () => {
@@ -196,15 +174,6 @@ export default function AdminDashboard() {
                 aria-label="Rebuild links for this area"
             >
                 {relinkStatus[area.id] === 'loading' ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> : relinkStatus[area.id] === 'success' ? <CheckCircle2 size={14} /> : relinkStatus[area.id] === 'error' ? <XCircle size={14} /> : <RefreshCw size={14} />}
-            </button>
-            <button
-                onClick={() => handleIndex(area)}
-                className="btn-index icon-btn"
-                disabled={indexingStatus[area.id] === 'loading'}
-                title="Submit to Google Indexing"
-                aria-label="Submit to Google Indexing"
-            >
-                {indexingStatus[area.id] === 'loading' ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> : indexingStatus[area.id] === 'success' ? <CheckCircle2 size={14} /> : indexingStatus[area.id] === 'error' ? <XCircle size={14} /> : 'G'}
             </button>
             <button
                 onClick={() => handleDelete(area.id)}

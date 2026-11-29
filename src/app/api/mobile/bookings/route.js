@@ -12,7 +12,7 @@
 // alongside the app-facing ones so nothing is lost in translation.
 import { after } from 'next/server';
 import { connectToDatabase } from '@/lib/db';
-import { sendBookingEmail } from '@/lib/email';
+import { deliverBookingEmail, newEmailAlert } from '@/lib/bookingAlerts';
 import { sendBookingPush } from '@/lib/push';
 import { guard, fail, json, preflight } from '@/lib/mobileApi';
 import { serializeBooking, toNumber, parseIsRolling, parsePassengers } from '@/lib/bookingSerializer';
@@ -153,6 +153,7 @@ export async function POST(request) {
             status: 'new',
             source: 'mobile-app',
             price: total,
+            emailAlert: newEmailAlert(),
             created_at: now,
             updated_at: now,
         };
@@ -160,21 +161,19 @@ export async function POST(request) {
         const { db } = await connectToDatabase();
         const result = await db.collection('bookings').insertOne(doc);
 
-        // Same notification the website form sends — a booking from the app
-        // is a real job the office needs to see. Fire-and-forget: a mail
-        // failure must not fail the booking.
-        sendBookingEmail({
+        // Same notification the website form sends: a booking from the app is
+        // a real job the office needs to see. It runs after the response, so a
+        // mail failure can't fail the booking, and its result is saved on it.
+        const bookingId = result.insertedId.toString();
+        after(() => deliverBookingEmail(bookingId, {
             name, phone, email, pickupLocation, dropoffLocation, serviceType,
             registrationNumber, vehicleMake, vehicleModel,
             isRolling: isRolling.value, passengers: passengers.value, message,
-        }).catch(err => {
-            console.error('[Mobile API] Email notification failed:', err.message);
-        });
+        }));
 
         // And the same push the website form sends, so a booking taken in the
         // app still reaches the phones that aren't looking at it. Runs after
         // the response, so the app never waits on it.
-        const bookingId = result.insertedId.toString();
         after(() => sendBookingPush({ id: bookingId, name, pickupLocation, serviceType }));
 
         // Return the created booking, including its id, so the app can show

@@ -83,6 +83,14 @@
     padding: 6px;
 }
 
+/* The call banner (z-index 9999) covers the header on home and area pages.
+   Lift the header above it while the menu is open or a header control has
+   keyboard focus. */
+.site-header:has(.site-header__nav.is-open),
+.site-header:has(:focus-visible) {
+    z-index: 10000;
+}
+
 @media (max-width: 900px) {
     .site-header__inner {
         gap: 10px;
@@ -111,9 +119,26 @@
         max-height: 420px;
     }
 
+    /* On short screens the sticky menu scrolls instead of running off screen. */
+    @supports (height: 100dvh) {
+        .site-header__nav.is-open {
+            max-height: min(420px, calc(100dvh - 57px));
+            overflow-y: auto;
+        }
+    }
+
+    /* Closed menu links are hidden so Tab and screen readers skip them.
+       Only the links, so the menu's border and shadow do not change. */
     .site-header__nav a {
         padding: 14px 20px;
         border-bottom: 1px solid #f1f5f9;
+        visibility: hidden;
+        transition: color 0.15s ease, border-color 0.15s ease, visibility 0s linear 0.25s;
+    }
+
+    .site-header__nav.is-open a {
+        visibility: visible;
+        transition: color 0.15s ease, border-color 0.15s ease;
     }
 
     .site-header__nav a.site-header__book {
@@ -133,5 +158,18 @@
 
     .site-header__toggle {
         display: inline-flex;
+    }
+
+    /* Larger touch areas (about 50px) that do not change how the buttons look. */
+    .site-header__call,
+    .site-header__toggle {
+        position: relative;
+    }
+
+    .site-header__call::after,
+    .site-header__toggle::after {
+        content: "";
+        position: absolute;
+        inset: -8px;
     }
 }

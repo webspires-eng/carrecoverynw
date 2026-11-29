@@ -3,21 +3,21 @@ import { Phone, MapPin, Clock, Building2 } from "lucide-react";
 import { getSettings } from "@/lib/settings";
 
 export default async function MapSection({ location, settings: settingsProp }) {
-    const { business_name, phone, address } = settingsProp || await getSettings();
+    const { business_name, phone } = settingsProp || await getSettings();
     const displayPhone = phone ? phone.replace(/(\d{4})(\d{3})(\d{4})/, '$1 $2 $3') : '0788 250 7772';
     const linkPhone = phone ? phone.replace(/\s+/g, '') : '07882507772';
 
-    // Use location or fallback to Birmingham/West Midlands
-    const mapQuery = location ? `${location}, UK` : 'West Midlands, UK';
-    const serviceAreaText = location ? `${location} & Surrounding Areas` : (address || 'West Midlands & Surrounding Outskirts');
+    // The map shows an area we cover, not where the business is (that is in the footer).
+    const mapQuery = location ? `${location}, UK` : 'United Kingdom';
+    const serviceAreaText = location ? `${location} & Surrounding Areas` : 'United Kingdom';
 
     return (
         <section className="map-section">
-            <h2>Find Us / Service Area Map</h2>
+            <h2>Service Area Map</h2>
 
             <div className="map-container-grid">
                 <div className="nap-block">
-                    <h3>Official Business NAP</h3>
+                    <h3>Business Details</h3>
 
                     <div className="nap-item">
                         <div className="icon-circle"><Building2 size={24} /></div>
@@ -46,7 +46,7 @@ export default async function MapSection({ location, settings: settingsProp }) {
                     <div className="nap-item">
                         <div className="icon-circle"><MapPin size={24} /></div>
                         <div>
-                            <h4>Primary Service Area</h4>
+                            <h4>Area We Cover</h4>
                             <p>{serviceAreaText}</p>
                         </div>
                     </div>
@@ -61,7 +61,7 @@ export default async function MapSection({ location, settings: settingsProp }) {
                         allowFullScreen=""
                         loading="lazy"
                         referrerPolicy="no-referrer-when-downgrade"
-                        title={`Map showing ${location || 'Service Area'}`}
+                        title={`Map of ${location || 'the UK'}, an area we cover`}
                     ></iframe>
                 </div>
             </div>

@@ -2,7 +2,8 @@ import { Rubik } from "next/font/google";
 import "./globals.css";
 import { getSettings } from "@/lib/settings";
 import { getSiteUrl } from "@/lib/siteUrl";
-import { canonicalUrl, getCustomSchemaMarkup } from "@/lib/seoSettings";
+import { buildWebSiteSchema, serializeJsonLd } from "@/lib/businessSchema";
+import { getCanonicalBaseUrl, getCustomSchemaMarkup } from "@/lib/seoSettings";
 import { SettingsProvider } from "@/components/SettingsProvider";
 import FloatingActions from "@/components/FloatingActions";
 import DeferredAnalytics from "@/components/DeferredAnalytics";
@@ -19,19 +20,22 @@ const rubik = Rubik({
 export async function generateMetadata() {
   const settings = await getSettings();
   const baseUrl = getSiteUrl();
-  const homeCanonical = await canonicalUrl('/');
+  const canonicalBase = await getCanonicalBaseUrl();
 
   return {
     metadataBase: new URL(baseUrl),
     title: `24 Hours Car Recovery Service In United Kingdom | ${settings.phone}`,
-    description: "Looking for a reliable car recovery and towing service in the UK? We offer 24/7 fast breakdown assistance and emergency towing near you. Call us now!",
+    description: "Looking for a reliable car recovery and towing service in the UK? We offer 24/7 breakdown assistance and emergency towing across the UK. Call us now!",
     alternates: {
-      canonical: homeCanonical,
+      // A URL object (not a string) is a base that Next joins with the current
+      // page's path. A string would make every page that sets no canonical of
+      // its own (about, contact...) point at the home page.
+      canonical: new URL(canonicalBase),
     },
     openGraph: {
       title: "24 Hours Car Recovery Service In United Kingdom",
       description: "24/7 Emergency Car Recovery Service covering the entire UK.",
-      url: baseUrl,
+      url: './', // the current page, not always the home page
       siteName: "Car Recovery UK",
       images: [
         {
@@ -46,7 +50,7 @@ export async function generateMetadata() {
     twitter: {
       card: "summary_large_image",
       title: "24 Hours Car Recovery Service In United Kingdom",
-      description: "Looking for a reliable car recovery and towing service in the UK? We offer 24/7 fast breakdown assistance and emergency towing near you. Call us now!",
+      description: "Looking for a reliable car recovery and towing service in the UK? We offer 24/7 breakdown assistance and emergency towing across the UK. Call us now!",
     },
     icons: {
       icon: settings.favicon || "/truckicon.png",
@@ -62,55 +66,19 @@ export async function generateMetadata() {
 
 export default async function RootLayout({ children }) {
   const settings = await getSettings();
-  const baseUrl = getSiteUrl();
   const customSchema = await getCustomSchemaMarkup();
-
-  const organizationSchema = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    "name": "Car Recovery UK",
-    "url": baseUrl,
-    "logo": (() => {
-      const fav = settings.favicon || "/truckicon.png";
-      return /^https?:\/\//i.test(fav) ? fav : `${baseUrl}${fav}`;
-    })(),
-    "contactPoint": {
-      "@type": "ContactPoint",
-      "telephone": settings.phone || "07882507772",
-      "contactType": "emergency service",
-      "areaServed": "GB",
-      "availableLanguage": "en"
-    },
-    "sameAs": []
-  };
-
-  const websiteSchema = {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "Car Recovery UK",
-    "url": baseUrl,
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": `${baseUrl}/areas?search={search_term_string}`,
-      "query-input": "required name=search_term_string"
-    }
-  };
 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildWebSiteSchema(settings)) }}
         />
         {customSchema && (
           <script
             type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(customSchema) }}
+            dangerouslySetInnerHTML={{ __html: serializeJsonLd(customSchema) }}
           />
         )}
       </head>

@@ -1,5 +1,7 @@
-import { permanentRedirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
 
+// Temporary, not permanent: browsers remember a permanent redirect, which makes
+// it hard to change the first admin page later.
 export default function AdminPage() {
-    permanentRedirect('/admin/areas');
+    redirect('/admin/bookings');
 }

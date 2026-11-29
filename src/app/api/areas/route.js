@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
+import { areaRedirectError } from '@/lib/areaRedirects';
 import { connectToDatabase } from '@/lib/db';
-import { submitAndTrack, buildAreaUrl } from '@/lib/googleIndexing';
 import { logActivity } from '@/lib/logger';
+import { refreshAreaCaches } from '@/lib/publishPipeline';
 import { requireAdmin } from '@/lib/adminSession';
 import { parsePaging, searchRegex } from '@/lib/queryGuards';
 
@@ -68,13 +69,20 @@ export async function GET(request) {
 
 // POST create new area
 export async function POST(request) {
+    // This creates a public page: signed-in admins only. Checked before the
+    // body is read or the database is used.
+    const admin = await requireAdmin(request);
+    if (!admin.ok) {
+        return NextResponse.json({ success: false, error: admin.error }, { status: admin.status });
+    }
+
     try {
         const body = await request.json();
         const {
             slug,
             name,
             county,
-            region = 'West Midlands',
+            region = '',
             meta_title,
             meta_description,
             h1_title,
@@ -92,6 +100,11 @@ export async function POST(request) {
 
         if (!slug || !name) {
             return NextResponse.json({ success: false, error: 'Slug and name are required' }, { status: 400 });
+        }
+
+        const redirectError = areaRedirectError(slug);
+        if (redirectError) {
+            return NextResponse.json({ success: false, error: redirectError }, { status: 409 });
         }
 
         const { db } = await connectToDatabase();
@@ -115,7 +128,7 @@ export async function POST(request) {
             county: county || null,
             region,
             meta_title: meta_title || `24/7 Car Recovery in ${name} | Car Recovery UK`,
-            meta_description: meta_description || `Fast and reliable car recovery services in ${name}. Available 24/7 for breakdowns, accidents, and vehicle transport.`,
+            meta_description: meta_description || `Car recovery services in ${name}. Available 24/7 for breakdowns, accidents, and vehicle transport.`,
             h1_title: h1_title || `24/7 Car Recovery & Emergency Towing in ${name}`,
             intro_text: intro_text || null,
             latitude: latitude || null,
@@ -132,10 +145,8 @@ export async function POST(request) {
             updated_at: new Date()
         });
 
-        // Submit new area URL to Google Indexing API (fire-and-forget, tracked in indexing_submissions)
-        submitAndTrack(buildAreaUrl(slug), 'URL_UPDATED').catch(err => {
-            console.error('[Google Indexing] Auto-submit failed for new area:', err.message);
-        });
+        // Without this, the new page stays a cached 404 and is missing from the lists.
+        refreshAreaCaches([slug]);
 
         await logActivity('AREA_CREATED', { slug, name, region }, 'success');
 

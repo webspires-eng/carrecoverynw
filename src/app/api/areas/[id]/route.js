@@ -1,9 +1,9 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { ObjectId } from 'mongodb';
+import { areaRedirectError } from '@/lib/areaRedirects';
 import { connectToDatabase } from '@/lib/db';
-import { submitAndTrack, buildAreaUrl } from '@/lib/googleIndexing';
 import { logActivity } from '@/lib/logger';
-import { runPublishPipeline } from '@/lib/publishPipeline';
+import { refreshAreaCaches, runPublishPipeline } from '@/lib/publishPipeline';
 import { adminGuard } from '@/lib/adminSession';
 
 // GET single area by ID
@@ -65,9 +65,24 @@ export async function PUT(request, { params }) {
             return NextResponse.json({ success: false, error: 'No fields to update' }, { status: 400 });
         }
 
+        const { db } = await connectToDatabase();
+
+        // Read previous state for the redirect check, transition detection and audit log.
+        const previous = await db
+            .collection('areas')
+            .findOne({ _id: new ObjectId(id) }, { projection: { is_active: 1, slug: 1 } });
+
+        // A redirected slug can't be switched on or given to another area. The
+        // edit form sends no is_active, so any save from it would switch one on.
+        // Changes that keep one switched off are fine.
+        const newSlug = updateData.slug ?? previous?.slug;
+        const redirectError = areaRedirectError(newSlug);
+        if (redirectError && (updateData.is_active !== false || newSlug !== previous?.slug)) {
+            return NextResponse.json({ success: false, error: redirectError }, { status: 409 });
+        }
+
         // Check for duplicate slug or name if they are being updated
         if (body.slug || body.name) {
-            const { db } = await connectToDatabase();
             const existing = await db.collection('areas').findOne({
                 $and: [
                     { _id: { $ne: new ObjectId(id) } },
@@ -84,12 +99,6 @@ export async function PUT(request, { params }) {
             }
         }
 
-        const { db } = await connectToDatabase();
-
-        // Read previous state for transition detection + audit log.
-        const previous = await db
-            .collection('areas')
-            .findOne({ _id: new ObjectId(id) }, { projection: { is_active: 1, slug: 1 } });
         const wasInactive = previous ? previous.is_active === false : false;
         const nowActive = updateData.is_active === true;
 
@@ -102,20 +111,20 @@ export async function PUT(request, { params }) {
             .collection('areas')
             .findOne({ _id: new ObjectId(id) }, { projection: { slug: 1, name: 1 } });
 
+        // Refresh before replying, whether the area is on or off, so a switched-off
+        // page or the old address of a renamed one stops being served.
+        refreshAreaCaches([previous?.slug, updatedArea?.slug]);
+
         // Fire the full internal-linking pipeline on ANY save of an active area.
         // Re-saves re-trigger linking so neighbour relationships stay current
-        // when lat/lng or other fields change. Runs in background so the PUT
-        // response returns immediately.
+        // when lat/lng or other fields change. after() runs it once the reply
+        // has been sent. Without it, Next drops any cache refresh the pipeline
+        // asks for after this handler returns.
         if (nowActive && updatedArea?.slug) {
             console.log('[PUBLISH HOOK] Triggered for:', updatedArea.slug);
-            runPublishPipeline(updatedArea.slug).catch((err) => {
+            after(() => runPublishPipeline(updatedArea.slug).catch((err) => {
                 console.error('[PUBLISH HOOK] Pipeline failed for', updatedArea.slug, err);
-            });
-        } else if (updatedArea?.slug) {
-            // Inactive save — only ping Google for URL update.
-            submitAndTrack(buildAreaUrl(updatedArea.slug), 'URL_UPDATED').catch(err => {
-                console.error('[Google Indexing] Auto-submit failed for updated area:', err.message);
-            });
+            }));
         }
 
         if (updatedArea?.slug) {
@@ -157,10 +166,7 @@ export async function DELETE(request, { params }) {
         await db.collection('areas').deleteOne({ _id: new ObjectId(id) });
 
         if (areaToDelete) {
-            // Notify Google the URL is gone (fire-and-forget)
-            submitAndTrack(buildAreaUrl(areaToDelete.slug), 'URL_DELETED').catch(err => {
-                console.error('[Google Indexing] Auto-submit failed for deleted area:', err.message);
-            });
+            refreshAreaCaches([areaToDelete.slug]);
             await logActivity('AREA_DELETED', { id, slug: areaToDelete.slug, name: areaToDelete.name }, 'success');
         } else {
             await logActivity('AREA_DELETED', { id }, 'success');

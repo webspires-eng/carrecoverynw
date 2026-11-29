@@ -3325,6 +3325,8 @@
 
 .bk-message p {
     margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-size: 0.87rem;
     color: #475569;
     line-height: 1.55;

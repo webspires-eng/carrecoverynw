@@ -12,17 +12,17 @@ const protectionPoints = [
     {
         icon: Anchor,
         title: "Secure Loading & Strapping",
-        description: "Professional soft-strap tie-downs ensure your car is secure without scratching wheels or suspension."
+        description: "Professional soft-strap tie-downs help secure your car and protect its wheels and suspension."
     },
     {
         icon: Zap,
         title: "Low Vehicle Friendly",
-        description: "Specialized ramps for sports cars and lowered vehicles to prevent bumper or underbody damage."
+        description: "Specialized ramps for sports cars and lowered vehicles to help protect the bumpers and underbody."
     },
     {
         icon: ShieldCheck,
         title: "Trained Operators",
-        description: "Our team performs safety checks at every stage of the loading and unloading process."
+        description: "We load and unload your vehicle with care."
     }
 ];
 
@@ -30,9 +30,9 @@ export default function HomeDamageFreeSection() {
     return (
         <section className="damage-free">
             <div className="damage-free-header">
-                <span className="damage-badge">Your Vehicle, Protected</span>
-                <h2>Damage-Free Recovery: How We Protect Your Vehicle</h2>
-                <p className="damage-subtitle">Professional equipment and trained operators ensure your vehicle arrives in the same condition</p>
+                <span className="damage-badge">Careful Loading</span>
+                <h2>How We Help Protect Your Vehicle</h2>
+                <p className="damage-subtitle">Professional equipment and trained operators help protect your vehicle</p>
             </div>
 
             <div className="damage-free-grid">
@@ -64,10 +64,10 @@ export default function HomeDamageFreeSection() {
                             <div className="diff-icon good">
                                 <CheckCircle2 size={28} />
                             </div>
-                            <strong>Our Standards</strong>
+                            <strong>Flatbed Loading</strong>
                             <ul>
                                 <li>Full-support flatbed recovery</li>
-                                <li>Zero stress on transmission</li>
+                                <li>All wheels off the road</li>
                                 <li>Soft-strap protection</li>
                                 <li>Insurance covered</li>
                             </ul>
@@ -79,17 +79,17 @@ export default function HomeDamageFreeSection() {
                             <div className="diff-icon bad">
                                 <XCircle size={28} />
                             </div>
-                            <strong>Cheap Operators</strong>
+                            <strong>Wheels-Down Towing</strong>
                             <ul>
-                                <li>Generic towing methods</li>
-                                <li>AWD system damage risk</li>
-                                <li>Low bumper scrapes</li>
-                                <li>Limited coverage</li>
+                                <li>Some wheels stay on the road</li>
+                                <li>Can damage some AWD systems</li>
+                                <li>Can scrape low bumpers</li>
+                                <li>Does not suit every vehicle</li>
                             </ul>
                         </div>
                     </div>
                     <div className="diff-footer">
-                        <p>Don't risk damage with cheap operators. Choose professional quality.</p>
+                        <p>The right method depends on the vehicle, the fault and the space around it.</p>
                     </div>
                 </div>
             </div>

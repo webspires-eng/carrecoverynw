@@ -1,6 +1,6 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
+import { areaRedirectError } from '@/lib/areaRedirects';
 import { connectToDatabase } from '@/lib/db';
-import { submitAndTrack, buildAreaUrl } from '@/lib/googleIndexing';
 import { logActivity } from '@/lib/logger';
 import {
     calculateNearestAreas,
@@ -9,6 +9,7 @@ import {
     buildSlugMap,
     injectLinksIntoSubAreasSection,
     generateNearbyAreasHTML,
+    visibleLinksChanged,
 } from '@/lib/internalLinking';
 
 function logStep(slug, step, payload) {
@@ -16,11 +17,28 @@ function logStep(slug, step, payload) {
 }
 
 /**
+ * Refresh the given area pages and everything that lists areas. The 'areas'
+ * tag covers the cached active-slug list and every page built from it, so
+ * other area pages stop linking to a removed one too. Call it before the
+ * request ends or inside after(); otherwise Next ignores it.
+ *
+ * @param {Array<string | undefined>} [slugs]
+ */
+export function refreshAreaCaches(slugs = []) {
+    for (const slug of new Set(slugs.filter(Boolean))) {
+        revalidatePath(`/areas/${slug}`);
+    }
+    revalidateTag('areas');
+    for (const path of ['/areas', '/sitemap.xml', '/sitemap-html', '/sitemap']) {
+        revalidatePath(path);
+    }
+}
+
+/**
  * Runs the full internal-linking pipeline for one area.
  * Each step is wrapped in try/catch — pipeline never throws.
  *
  * @param {string} slug
- * @param {{ force?: boolean, indexNow?: boolean }} [opts]
  * @returns {Promise<{
  *   success: boolean,
  *   newPage: string,
@@ -32,8 +50,7 @@ function logStep(slug, step, payload) {
  *   linkedSubAreasHtml: string,
  * }>}
  */
-export async function runPublishPipeline(slug, opts = {}) {
-    const { indexNow = true } = opts;
+export async function runPublishPipeline(slug) {
     const errors = [];
     const safe = async (label, fn) => {
         try {
@@ -50,14 +67,15 @@ export async function runPublishPipeline(slug, opts = {}) {
 
     const { db } = await connectToDatabase();
     const area = await db.collection('areas').findOne({ slug, is_active: true });
-    if (!area) {
+    const redirectError = areaRedirectError(slug);
+    if (!area || redirectError) {
         return {
             success: false,
             newPage: slug,
             nearestSlugs: [],
             updatedPages: [],
             skippedPages: [],
-            errors: [`Active area not found: ${slug}`],
+            errors: [redirectError || `Active area not found: ${slug}`],
             nearbyHtml: '',
             linkedSubAreasHtml: '',
         };
@@ -79,14 +97,24 @@ export async function runPublishPipeline(slug, opts = {}) {
         calculateNearestAreas(slug)
     )) || [];
 
+    const slugMap = (await safe('STEP 2b buildSlugMap', () => buildSlugMap())) || new Map();
+
+    // updated_at feeds the sitemap's lastmod, so only move it when the links on
+    // the page really change. Re-running the link engine is not a page update.
+    const nearestSlugs = nearest.map((a) => a.slug);
+    const linksChanged = visibleLinksChanged(slug, area.nearby_areas_slugs, nearestSlugs, slugMap);
     await safe('STEP 3 store nearby_areas_slugs', () =>
         db.collection('areas').updateOne(
             { slug },
-            { $set: { nearby_areas_slugs: nearest.map((a) => a.slug), updated_at: new Date() } }
+            {
+                $set: {
+                    nearby_areas_slugs: nearestSlugs,
+                    ...(linksChanged ? { updated_at: new Date() } : {}),
+                },
+            }
         )
     );
 
-    const slugMap = (await safe('STEP 4a buildSlugMap', () => buildSlugMap())) || new Map();
     const linkedSubAreasHtml = injectLinksIntoSubAreasSection(area, slugMap);
     await safe('STEP 4b store linked_in_content', () =>
         db.collection('areas').updateOne(
@@ -124,23 +152,7 @@ export async function runPublishPipeline(slug, opts = {}) {
     const toRevalidate = [slug, ...reverse.updatedPages];
     await safe('STEP 7 triggerISRRevalidation', () => triggerISRRevalidation(toRevalidate));
 
-    if (indexNow) {
-        await safe('STEP 8 submit to Google Indexing', async () => {
-            for (const s of toRevalidate) {
-                try {
-                    await submitAndTrack(buildAreaUrl(s), 'URL_UPDATED');
-                } catch (err) {
-                    errors.push(`indexing ${s}: ${err.message}`);
-                }
-            }
-        });
-    }
-
-    await safe('STEP 9 revalidate sitemap', () => {
-        revalidateTag('areas'); // refresh cached active-slug list (getAllActiveSlugs)
-        revalidatePath('/sitemap.xml');
-        revalidatePath('/sitemap-html');
-    });
+    await safe('STEP 9 refresh area lists and sitemaps', () => refreshAreaCaches());
 
     await safe('STEP 10 logActivity', () =>
         logActivity('area_publish', {
@@ -153,7 +165,7 @@ export async function runPublishPipeline(slug, opts = {}) {
     return {
         success: errors.length === 0,
         newPage: slug,
-        nearestSlugs: nearest.map((a) => a.slug),
+        nearestSlugs,
         updatedPages: reverse.updatedPages,
         skippedPages: reverse.skippedPages,
         errors: [...errors, ...(reverse.errors || [])],

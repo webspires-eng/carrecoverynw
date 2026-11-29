@@ -9,20 +9,20 @@ export default function HomeFAQSection() {
 
     const faqs = [
         {
-            q: "How fast can you reach me?",
-            a: "We typically arrive within 15 to 30 minutes depending on your location. Our nationwide network ensures the local driver nearest to you is sent immediately."
+            q: "How long will it take to reach me?",
+            a: "It depends on your location and the traffic. We'll give you an estimated arrival time when you call."
         },
         {
             q: "Do you cover motorway recovery?",
-            a: "Yes, we specialize in emergency motorway recovery on all major UK motorways (M1, M6, M25, M5, etc). We prioritize motorway call-outs due to safety risks."
+            a: "Yes, we specialize in emergency motorway recovery on all major UK motorways (M1, M6, M25, M5, etc). In an emergency, call 999 first. Tell us the road, your direction of travel and the nearest marker or junction."
         },
         {
             q: "How do I share my location on WhatsApp?",
             a: "Simply tap the '+' or paperclip icon in our WhatsApp chat, select 'Location', and then 'Send Your Current Location' for real-time navigation."
         },
         {
-            q: "Can you recover low cars or sports cars damage-free?",
-            a: "Yes, we use specialized flatbed recovery trucks and ramps designed for low-clearance vehicles to ensure 100% damage-free loading."
+            q: "Can you recover low cars or sports cars?",
+            a: "Yes, we use specialized flatbed recovery trucks and ramps designed for low-clearance vehicles. Flatbed loading helps protect low cars."
         },
         {
             q: "Can you tow my car to any garage or home address?",
@@ -42,7 +42,7 @@ export default function HomeFAQSection() {
         },
         {
             q: "Will you keep me updated on the driver's ETA?",
-            a: "Yes, we keep you updated throughout. You can track our progress via WhatsApp, and we'll call you once the driver is nearly there."
+            a: "Yes, we keep you updated throughout. You can call or message us on WhatsApp for an update."
         },
         {
             q: "What areas do you cover?",
@@ -97,7 +97,7 @@ export default function HomeFAQSection() {
                 ))}
             </div>
             <div style={{ textAlign: 'center', marginTop: '30px', color: '#888' }}>
-                <p>Have more questions? Call us 24/7 for immediate assistance.</p>
+                <p>Have more questions? Call us 24/7.</p>
             </div>
         </section>
     );

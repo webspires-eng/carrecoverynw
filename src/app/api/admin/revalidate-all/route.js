@@ -52,6 +52,7 @@ export async function POST(request) {
         revalidatePath('/');
         revalidatePath('/sitemap.xml');
         revalidatePath('/sitemap-html');
+        revalidatePath('/sitemap');
         revalidatePath('/robots.txt');
     } catch (err) {
         errors.push(`root paths: ${err.message}`);

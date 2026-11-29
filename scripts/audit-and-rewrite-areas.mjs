@@ -4,7 +4,7 @@
 //
 // Usage:
 //   node scripts/audit-and-rewrite-areas.mjs                    # audit-only CSV
-//   node scripts/audit-and-rewrite-areas.mjs --rewrite           # audit + Claude rewrite + DB update
+//   node scripts/audit-and-rewrite-areas.mjs --rewrite           # audit + drafts + DB update
 //   node scripts/audit-and-rewrite-areas.mjs --rewrite --limit 5
 //   node scripts/audit-and-rewrite-areas.mjs --rewrite --no-llm  # templated draft only
 //
@@ -84,6 +84,7 @@ async function main() {
     for (const { area, audit } of rows) {
         if (updated >= REWRITE_LIMIT) break;
         if (!audit.is_thin) continue;
+        if (area.noindex) continue;   // wrong text was removed from these on purpose
         try {
             const result = await rewriteArea(area, { useLlm: USE_LLM, callDelayMs: 500 });
             if (result.skipped) continue;

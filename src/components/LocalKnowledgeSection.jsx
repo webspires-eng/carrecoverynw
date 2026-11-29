@@ -1,7 +1,7 @@
 import "../styles/sections/local-knowledge.css";
 
 // Renders genuinely local, per-city content: postcode districts covered,
-// common callout spots (landmarks / roads), and unique local paragraphs.
+// places we cover (landmarks / roads), and unique local paragraphs.
 // All fields are optional — the section (or a row) simply doesn't render
 // until real data is filled in via the content worksheet
 // (scripts/export-content-worksheet.mjs → import-content-worksheet.mjs).
@@ -20,7 +20,7 @@ export default function LocalKnowledgeSection({
     return (
         <section className="local-knowledge-section">
             <div className="local-knowledge-content">
-                <h2>Local Recovery Knowledge: <span className="location-name">{location}</span></h2>
+                <h2>About <span className="location-name">{location}</span></h2>
 
                 {hasNotes && (
                     <div className="local-notes">
@@ -32,7 +32,7 @@ export default function LocalKnowledgeSection({
 
                 {hasLandmarks && (
                     <div className="local-block">
-                        <h3>Common callout spots in {location}</h3>
+                        <h3>Places we cover in {location}</h3>
                         <div className="local-tags">
                             {landmarks.map((l) => (
                                 <span key={l} className="local-tag">{l}</span>

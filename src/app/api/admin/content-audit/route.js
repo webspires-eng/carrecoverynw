@@ -80,8 +80,11 @@ export async function POST(request) {
         const { db } = await connectToDatabase();
         const coll = db.collection('areas');
 
+        // Pages kept out of search had wrong text removed on purpose, so a batch
+        // run skips them. They are only filled when asked for by name.
         const query = { is_active: true };
         if (slugs?.length) query.slug = { $in: slugs };
+        else query.noindex = { $ne: true };
 
         // Stream the cursor: full area documents are ~18 KB each, and this
         // loop stops after `limit` rewrites, so loading all of them up front

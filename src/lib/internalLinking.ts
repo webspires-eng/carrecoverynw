@@ -1,5 +1,6 @@
 import { revalidatePath } from 'next/cache';
 import { connectToDatabase } from '@/lib/db';
+import { currentAreaSlugs, REDIRECTED_AREA_SLUGS } from '@/lib/areaRedirects';
 import { matchNameToSlug } from '@/lib/slugMatcher';
 
 export type AreaLink = {
@@ -58,7 +59,7 @@ async function fetchActiveAreas(): Promise<AreaDoc[]> {
     const docs = await db
         .collection('areas')
         .find(
-            { is_active: true },
+            { is_active: true, slug: { $nin: REDIRECTED_AREA_SLUGS } },
             {
                 projection: {
                     slug: 1,
@@ -83,6 +84,22 @@ function hasGeo(area: AreaDoc): boolean {
         !Number.isNaN(area.latitude) &&
         !Number.isNaN(area.longitude)
     );
+}
+
+/**
+ * Whether the nearby links visitors see would change. The page hides its own
+ * slug and inactive areas, and shows a replaced area as its replacement, so
+ * those differences do not count.
+ */
+export function visibleLinksChanged(
+    slug: string,
+    before: unknown,
+    after: string[],
+    activeSlugs: { has(slug: string): boolean }
+): boolean {
+    const visible = (list: unknown) =>
+        currentAreaSlugs(list, slug).filter((s) => activeSlugs.has(s));
+    return JSON.stringify(visible(before)) !== JSON.stringify(visible(after));
 }
 
 export async function calculateNearestAreas(slug: string): Promise<AreaLink[]> {
@@ -208,18 +225,16 @@ export async function reverseLink_UpdateExistingPages(
                 newLat,
                 newLng
             );
-            const currentSlugs = Array.isArray(existing.nearby_areas_slugs)
-                ? existing.nearby_areas_slugs.slice()
-                : [];
+            const currentSlugs = currentAreaSlugs(existing.nearby_areas_slugs, existing.slug);
 
             let outboundChanged = false;
 
-            if (distance < REVERSE_LINK_RADIUS_KM) {
+            // Already linked: nothing to do. Replacing the sixth link here would
+            // list the same area twice.
+            if (distance < REVERSE_LINK_RADIUS_KM && !currentSlugs.includes(newSlug)) {
                 if (currentSlugs.length < NEAREST_LIMIT) {
-                    if (!currentSlugs.includes(newSlug)) {
-                        currentSlugs.push(newSlug);
-                        outboundChanged = true;
-                    }
+                    currentSlugs.push(newSlug);
+                    outboundChanged = true;
                 } else {
                     const sixthSlug = currentSlugs[NEAREST_LIMIT - 1];
                     const sixth = all.find((a) => a.slug === sixthSlug);
@@ -257,8 +272,13 @@ export async function reverseLink_UpdateExistingPages(
                 continue;
             }
 
-            const update: Record<string, unknown> = { updated_at: new Date() };
-            if (outboundChanged) update.nearby_areas_slugs = currentSlugs;
+            // Only nearby_areas_slugs is shown to visitors. internal_links_from is
+            // an admin count, so changing it alone is not a page update.
+            const update: Record<string, unknown> = {};
+            if (outboundChanged) {
+                update.nearby_areas_slugs = currentSlugs;
+                update.updated_at = new Date();
+            }
             if (inboundChanged) update.internal_links_from = inboundList;
 
             await db

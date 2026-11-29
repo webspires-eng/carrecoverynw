@@ -9,7 +9,7 @@ export default function HomeServiceBoundaries() {
             <div className="boundaries-header">
                 <span className="section-badge">Quick Info Needed</span>
                 <h2>Before We Dispatch: Tell Us These Details</h2>
-                <p className="section-subtitle">Help us send the right equipment first time — no delays, no surprises</p>
+                <p className="section-subtitle">Help us choose the right equipment for your vehicle</p>
             </div>
 
             <div className="boundaries-grid">
@@ -52,7 +52,7 @@ export default function HomeServiceBoundaries() {
                     <ul>
                         <li>
                             <CheckCircle2 size={16} className="list-icon" />
-                            <span>On a live lane or motorway hard shoulder?</span>
+                            <span>On a motorway or fast road? If you&rsquo;re in danger or in a live lane, call 999 first.</span>
                         </li>
                         <li>
                             <CheckCircle2 size={16} className="list-icon" />
@@ -95,7 +95,7 @@ export default function HomeServiceBoundaries() {
                     <Lightbulb className="footer-icon" size={32} />
                     <div className="footer-text">
                         <h4>Why This Matters</h4>
-                        <p>Providing these details allows us to dispatch the <strong>correct equipment immediately</strong>, preventing any delays or complications upon arrival.</p>
+                        <p>These details help us choose the <strong>correct equipment</strong> and plan the recovery before we arrive.</p>
                     </div>
                 </div>
             </div>

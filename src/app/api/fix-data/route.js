@@ -20,7 +20,7 @@ export async function POST(request) {
                 major_roads: JSON.stringify(['M8', 'M74', 'M77', 'M80', 'A8']),
                 nearby_areas: JSON.stringify(['Edinburgh', 'Paisley', 'Motherwell', 'Hamilton']),
                 meta_title: 'Car Recovery in Glasgow',
-                meta_description: 'Fast and reliable car recovery services in Glasgow',
+                meta_description: 'Car recovery services in Glasgow',
                 h1_title: 'Car Recovery Service In Glasgow',
                 intro_text: 'Local recovery experts available 24/7 in Glasgow.',
                 is_active: true,

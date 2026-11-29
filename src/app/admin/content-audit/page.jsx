@@ -54,7 +54,7 @@ export default function ContentAuditAdmin() {
     const runRewrite = async (overrideSlugs = null) => {
         const target = overrideSlugs ?? null;
         const targetDesc = target ? `slug: ${target.join(', ')}` : `next ${batchSize} thin area(s)`;
-        if (!confirm(`Rewrite ${targetDesc}? This calls the Claude API for each thin block.`)) return;
+        if (!confirm(`Rewrite ${targetDesc}? This uses the paid content tool for each empty field.`)) return;
         setRunning(true);
         appendLog(`Starting rewrite — ${targetDesc}…`);
         try {
@@ -122,7 +122,7 @@ export default function ContentAuditAdmin() {
                 <header className="admin-header">
                     <div className="admin-header-left">
                         <h1>Content Audit & Rewrite</h1>
-                        <p>Flag area pages with thin content and rewrite them with the Semantic-EAV templater + Claude Sonnet.</p>
+                        <p>Find area pages with empty sections and draft text for them. Check every fact before you use it.</p>
                     </div>
                     <div className="admin-header-actions">
                         <Link prefetch={false} href="/admin/areas" className="btn btn-secondary">← Back to Areas</Link>
@@ -174,10 +174,9 @@ export default function ContentAuditAdmin() {
                             fontSize: '0.9rem',
                             color: '#78350f',
                         }}>
-                            <strong>How it works:</strong> Each thin area is rebuilt with the EAV templater (using the area's own
-                            major_roads / nearby_areas / county), then each block is rewritten by <strong>Claude</strong>
-                            with the locked-down system prompt. Bottom content is revalidated automatically. Recommended:
-                            run with batch size <strong>3</strong> first and spot-check a page before scaling up.
+                            <strong>How it works:</strong> Only empty fields are filled, and existing text is never replaced. Text that breaks
+                            the content rules is not saved. <strong>Saved text goes live straight away, without
+                            approval</strong>, so run one area at a time and check every fact on the page.
                         </div>
 
                         {/* Controls */}
@@ -197,7 +196,7 @@ export default function ContentAuditAdmin() {
                             </div>
                             <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.9rem' }}>
                                 <input type="checkbox" checked={useLlm} onChange={(e) => setUseLlm(e.target.checked)} disabled={running} />
-                                Use Claude rewrite (uncheck for templated draft only)
+                                Use the content tool (untick for template text only)
                             </label>
                             <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.9rem' }}>
                                 <input type="checkbox" checked={autoLoop} onChange={(e) => setAutoLoop(e.target.checked)} disabled={running} />

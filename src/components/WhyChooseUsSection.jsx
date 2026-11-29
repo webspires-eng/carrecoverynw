@@ -9,8 +9,8 @@ export default async function WhyChooseUsSection({ settings: settingsProp }) {
 
     const features = [
         {
-            title: "Swift Response",
-            description: "Immediate assistance when you need it most."
+            title: "Arrival Estimate",
+            description: "We'll give you an estimated arrival time when you call."
         },
         {
             title: "24/7 Availability",
@@ -18,7 +18,7 @@ export default async function WhyChooseUsSection({ settings: settingsProp }) {
         },
         {
             title: "Expertise",
-            description: "Skilled staff with years of industry experience."
+            description: "Trained operators who recover cars, vans and motorcycles."
         }
     ];
 

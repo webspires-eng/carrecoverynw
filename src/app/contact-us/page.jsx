@@ -9,6 +9,8 @@ export const metadata = {
 
 export default async function ContactUs() {
     const settings = await getSettings();
+    const linkPhone = settings.phone.replace(/\s+/g, '');
+    const linkStyle = { color: 'inherit', textDecoration: 'none' };
 
     return (
         <BasicPage
@@ -16,14 +18,14 @@ export default async function ContactUs() {
             schemaMarkup={<PageSchemaMarkup pageType="contact" settings={settings} />}
             content={
                 <>
-                    <p>If you are in need of immediate assistance, please call our 24/7 emergency line at <strong>{settings.phone}</strong>.</p>
+                    <p>If you need help now, please call our 24/7 emergency line on <strong><a href={`tel:${linkPhone}`} style={linkStyle}>{settings.phone}</a></strong>.</p>
 
                     <div style={{ marginTop: '40px', padding: '30px', background: '#f8fafc', borderRadius: '12px' }}>
                         <h3>Emergency Hotline</h3>
-                        <p style={{ fontSize: '1.5rem', fontWeight: '800', color: '#ed4705' }}>{settings.phone}</p>
+                        <p style={{ fontSize: '1.5rem', fontWeight: '800', color: '#ed4705' }}><a href={`tel:${linkPhone}`} style={linkStyle}>{settings.phone}</a></p>
 
-                        <h3 style={{ marginTop: '20px' }}>Headquarters</h3>
-                        <p>West Midlands, UK</p>
+                        <h3 style={{ marginTop: '20px' }}>Where We Are Based</h3>
+                        <p>Based in Romford, covering the whole UK</p>
                     </div>
                 </>
             }

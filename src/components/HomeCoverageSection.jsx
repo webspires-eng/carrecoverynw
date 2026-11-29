@@ -23,7 +23,7 @@ export default function HomeCoverageSection() {
                 <h2>Nationwide Coverage Across the <span className="location-name">{location}</span></h2>
                 <p className="coverage-text">
                     We provide 24/7 emergency car recovery and towing services across the entire <span className="location-name">{location}</span>.
-                    No matter where you're stranded, our rapid response network is never far away.
+                    Wherever you&apos;re stranded, call us and we&apos;ll help you arrange recovery.
                 </p>
 
                 <div className="priority-areas">

@@ -24,6 +24,7 @@ import FAQSection from "@/components/FAQSection";
 import ExtraContentSection from "@/components/ExtraContentSection";
 import FinalCTASection from "@/components/FinalCTASection";
 import Footer from "@/components/Footer";
+import { parseStoredList } from '@/lib/businessSchema';
 import { getSiteUrl } from '@/lib/siteUrl';
 import { canonicalUrl } from '@/lib/seoSettings';
 
@@ -95,7 +96,7 @@ export async function generateMetadata({ params }) {
         ? rawTitle
         : `${rawTitle} ${BRAND_SUFFIX}`;
     const description = area.meta_description
-        || `Fast and reliable 24/7 car recovery in ${area.name}. Emergency breakdown assistance, towing, and vehicle transport across ${area.name} and surrounding areas.`;
+        || `24/7 car recovery in ${area.name}. Emergency breakdown assistance, towing, and vehicle transport across ${area.name} and surrounding areas.`;
 
     return {
         title: fullTitle,
@@ -147,35 +148,21 @@ export default async function AreaPage({ params }) {
 
     const location = area.name;
 
-    const majorRoads = area.major_roads ? (typeof area.major_roads === 'string' ? JSON.parse(area.major_roads) : area.major_roads) : [];
-    const nearbyAreas = area.nearby_areas ? (typeof area.nearby_areas === 'string' ? JSON.parse(area.nearby_areas) : area.nearby_areas) : [];
-    const customFaqs = area.custom_faqs ? (typeof area.custom_faqs === 'string' ? JSON.parse(area.custom_faqs) : area.custom_faqs) : [];
+    const majorRoads = parseStoredList(area.major_roads);
+    const nearbyAreas = parseStoredList(area.nearby_areas);
+    const customFaqs = parseStoredList(area.custom_faqs);
 
-    // Build the FAQ list for schema (use custom or default)
-    const defaultFaqs = [
-        { q: `How fast can you reach me in ${area.name}?`, a: "We typically arrive within 15 to 30 minutes depending on your location. Our local dispatch system ensures the nearest driver is sent to you immediately." },
-        { q: "Can you recover low cars or sports cars damage-free?", a: "Yes, we use specialized flatbed recovery trucks and ramps designed for low-clearance vehicles to ensure 100% damage-free loading." },
-        { q: "Can you tow my car to any garage or home address?", a: "Yes, we can recover your vehicle to any destination of your choice, whether it's your home address, a preferred local garage, or a dealership." },
-        { q: "What payment methods do you accept?", a: "We accept all major credit/debit cards, bank transfers, and cash. You will receive a full receipt for your insurance or records." },
-        { q: "Are you available 24/7 including bank holidays?", a: "Yes, we are open 24 hours a day, 365 days a year, including Christmas Day, New Year, and all Bank Holidays." },
-        { q: `How much does car recovery cost in ${area.name}?`, a: "Costs depend on distance and complexity. We provide a firm quote before we dispatch, so you know exactly what you'll pay." },
-    ];
-    const schemaFaqs = (customFaqs && customFaqs.length > 0) ? customFaqs : defaultFaqs;
+    // Prioritize area-specific services and recoveries if they exist
+    const customServices = parseStoredList(area.custom_services);
+    const displayServices = customServices.length > 0 ? customServices : services;
 
-    // Prioritize area-specific services if they exist
-    const displayServices = area.custom_services
-        ? (typeof area.custom_services === 'string' ? JSON.parse(area.custom_services) : area.custom_services)
-        : services;
-
-    // Prioritize area-specific recoveries if they exist
-    const displayRecoveries = area.custom_recoveries
-        ? (typeof area.custom_recoveries === 'string' ? JSON.parse(area.custom_recoveries) : area.custom_recoveries)
-        : recoveries;
+    const customRecoveries = parseStoredList(area.custom_recoveries);
+    const displayRecoveries = customRecoveries.length > 0 ? customRecoveries : recoveries;
 
     return (
         <main>
             {/* Schema Markup — all structured data for this area page */}
-            <AreaSchemaMarkup area={area} faqs={schemaFaqs} settings={settings} />
+            <AreaSchemaMarkup area={area} settings={settings} />
 
             {/* 1. HERO + CTAs + Trust strip — unique per-city H1 + intro when set */}
             <HeroSection
@@ -218,10 +205,10 @@ export default async function AreaPage({ params }) {
                 localNotes={area.local_notes || ""}
             />
 
-            {/* 6. Map + NAP */}
+            {/* 6. Service area map */}
             <MapSection location={location} settings={settings} />
 
-            {/* 7. Reviews + Testimonials (unified) */}
+            {/* 7. Google rating */}
             <TestimonialsSection location={location} />
 
             {/* 8. Why Choose Us */}
@@ -233,13 +220,13 @@ export default async function AreaPage({ params }) {
             {/* 10. Transparent Pricing */}
             <PricingSection settings={settings} />
 
-            {/* 11. Real Recoveries */}
+            {/* 11. Examples of jobs we handle */}
             <RealRecoveriesSection location={location} majorRoads={majorRoads} recoveries={displayRecoveries} />
 
             {/* 11.5 Custom Extra Content */}
             <ExtraContentSection content={area.bottom_content} location={location} majorRoads={majorRoads} />
 
-            {/* 12. Damage-Free Recovery */}
+            {/* 12. How we help protect your vehicle */}
             <DamageFreeSection />
 
             {/* 13. Safety Guide */}

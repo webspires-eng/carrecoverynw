@@ -38,12 +38,15 @@ async function fetchSuggestions(query, signal) {
         .filter((s) => (seen.has(s.label) ? false : seen.add(s.label)));
 }
 
-export default function LocationInput({ id, name, value, onChange, placeholder, required }) {
+export default function LocationInput({ id, name, value, onChange, placeholder, required, ...inputProps }) {
     const [items, setItems] = useState([]);
+    const [itemsFor, setItemsFor] = useState("");
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(-1);
     const skipNext = useRef(false);
     const wrapRef = useRef(null);
+    const inputRef = useRef(null);
+    const cancelLookup = useRef(null);
 
     useEffect(() => {
         const query = (value || "").trim();
@@ -55,16 +58,25 @@ export default function LocationInput({ id, name, value, onChange, placeholder, 
         const controller = new AbortController();
         const timer = setTimeout(async () => {
             const found = await fetchSuggestions(query, controller.signal);
-            if (controller.signal.aborted) return;
+            // A late reply must not open the list over another field.
+            if (controller.signal.aborted || document.activeElement !== inputRef.current) return;
             setItems(found);
+            setItemsFor(query);
             setActive(-1);
             setOpen(found.length > 0);
         }, 250);
-        return () => {
+        const cancel = () => {
             clearTimeout(timer);
             controller.abort();
         };
+        cancelLookup.current = cancel;
+        return cancel;
     }, [value]);
+
+    const handleBlur = () => {
+        cancelLookup.current?.();
+        setOpen(false);
+    };
 
     useEffect(() => {
         const close = (e) => {
@@ -75,6 +87,10 @@ export default function LocationInput({ id, name, value, onChange, placeholder, 
     }, []);
 
     const pick = (item) => {
+        if (item.label === value) {
+            setOpen(false);
+            return;
+        }
         skipNext.current = true;
         onChange({ target: { name, value: item.label, type: "text" } });
         setOpen(false);
@@ -101,13 +117,16 @@ export default function LocationInput({ id, name, value, onChange, placeholder, 
     return (
         <div className="loc-input" ref={wrapRef}>
             <input
+                {...inputProps}
+                ref={inputRef}
                 id={id}
                 type="text"
                 name={name}
                 placeholder={placeholder}
                 value={value}
                 onChange={onChange}
-                onFocus={() => items.length > 0 && setOpen(true)}
+                onFocus={() => items.length > 0 && itemsFor === (value || "").trim() && setOpen(true)}
+                onBlur={handleBlur}
                 onKeyDown={onKeyDown}
                 autoComplete="off"
                 role="combobox"

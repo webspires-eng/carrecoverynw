@@ -4,7 +4,7 @@ import { getSettings } from '@/lib/settings';
 
 export const metadata = {
     title: 'About Us | Car Recovery UK',
-    description: 'Learn more about the UK\'s most reliable 24/7 vehicle recovery and breakdown service.',
+    description: 'Learn more about Car Recovery UK, a 24/7 vehicle recovery and breakdown service.',
 };
 
 export default async function AboutUs() {
@@ -16,16 +16,16 @@ export default async function AboutUs() {
             schemaMarkup={<PageSchemaMarkup pageType="about" settings={settings} />}
             content={
                 <>
-                    <p>Welcome to Car Recovery UK, your premier choice for professional vehicle recovery and breakdown assistance. With years of experience serving the West Midlands and beyond, we have established ourselves as a leader in the industry.</p>
+                    <p>Welcome to Car Recovery UK, a vehicle recovery and breakdown assistance service. We are based in Romford and cover the whole UK.</p>
 
                     <h2 style={{ marginTop: '30px' }}>Our Mission</h2>
-                    <p>Our mission is simple: to provide fast, safe, and reliable vehicle recovery services to our community. We understand that being stranded on the roadside is a stressful experience, and we are dedicated to minimizing your downtime and ensuring your safety.</p>
+                    <p>Our mission is simple: to provide safe, careful vehicle recovery. We understand that being stranded on the roadside is a stressful experience, and your safety comes first.</p>
 
                     <h2 style={{ marginTop: '30px' }}>Our Team</h2>
-                    <p>Our team consists of highly trained recovery specialists who are equipped with the latest technology and tow trucks. Each member of our team is committed to delivering exceptional customer service and technical expertise.</p>
+                    <p>Our trained team recovers and transports vehicles across the UK. We aim to treat you and your vehicle with care.</p>
 
-                    <h2 style={{ marginTop: '30px' }}>Editorial Guidelines</h2>
-                    <p>Information provided on our website is reviewed by our recovery experts to ensure accuracy and relevance. We aim to provide helpful guides and information regarding vehicle safety and breakdown prevention.</p>
+                    <h2 style={{ marginTop: '30px' }}>Website Information</h2>
+                    <p>We want the information on this website to be accurate and useful. If you spot a mistake, please contact us. In an emergency, call 999 first.</p>
                 </>
             }
         />

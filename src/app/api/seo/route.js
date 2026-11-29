@@ -27,18 +27,9 @@ export async function GET(request) {
         const seoDoc = await db.collection('seo_settings').findOne({ _id: 'seo_config' });
 
         const defaults = {
-            schema_markup: JSON.stringify({
-                "@context": "https://schema.org",
-                "@type": "LocalBusiness",
-                "name": "Car Recovery UK",
-                "url": siteUrl,
-                "description": "24/7 Emergency Car Recovery Service covering the entire UK.",
-                "telephone": "+447882507772",
-                "address": {
-                    "@type": "PostalAddress",
-                    "addressCountry": "GB"
-                }
-            }, null, 4),
+            // Blank on purpose. Pages already print the business (lib/businessSchema.js),
+            // and saving this form would store any example here as a second one.
+            schema_markup: '',
             robots_txt: `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n\nDisallow: /admin/`,
             canonical_base_url: siteUrl
         };

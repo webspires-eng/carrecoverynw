@@ -178,7 +178,8 @@
     display: flex;
     align-items: center;
     gap: 25px;
-    background: linear-gradient(135deg, var(--primary-orange) 0%, #ff6b35 100%);
+    /* Darker than the brand orange so this safety text is easy to read. */
+    background: #a82e00;
     padding: 30px 40px;
     border-radius: 20px;
     max-width: 800px;
@@ -217,6 +218,11 @@
     color: var(--yellow);
 }
 
+.tip-content a {
+    color: #ffffff;
+    text-decoration: underline;
+}
+
 @media (max-width: 768px) {
     .safety-section {
         padding: 70px 5%;
@@ -233,7 +239,8 @@
 
     .safety-tip {
         flex-direction: column;
-        text-align: center;
+        align-items: flex-start;
+        text-align: left;
         padding: 25px;
     }
 

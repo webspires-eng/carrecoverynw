@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { AREA_REDIRECTS } from "./src/lib/areaRedirects";
 
 const CANONICAL_HOST = "www.cartowingnearme.co.uk";
 
@@ -6,6 +7,22 @@ const nextConfig: NextConfig = {
   trailingSlash: false,
   async redirects() {
     return [
+      // Replaced area pages, from /areas/<old> or /area/<old>. First, so the
+      // general rules below can't add a second hop. The non-www rule must come
+      // before the plain one, which would stay on the non-www host.
+      ...AREA_REDIRECTS.flatMap(({ from, to }) => [
+        {
+          source: `/:section(areas?)/${from}`,
+          has: [{ type: 'host' as const, value: 'cartowingnearme.co.uk' }],
+          destination: `https://${CANONICAL_HOST}/areas/${to}`,
+          permanent: true,
+        },
+        {
+          source: `/:section(areas?)/${from}`,
+          destination: `/areas/${to}`,
+          permanent: true,
+        },
+      ]),
       // More-specific rules first so they short-circuit the generic apex→www rule.
       // Without these, apex/area/X → www/area/X → /areas/X is two hops.
       {
@@ -52,6 +69,20 @@ const nextConfig: NextConfig = {
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
         ],
+      },
+      // Keep API responses, including the /api/og social images, out of search.
+      // This must be a header: an image can't hold a robots meta tag. Don't
+      // also disallow these URLs in robots.txt, or Google can't see the header
+      // and social networks that obey robots.txt can't fetch the images.
+      // https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag
+      {
+        source: '/api/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      },
+      // A confirmation page, not something to land on from search.
+      {
+        source: '/booking/thank-you',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
       },
       // NOTE: We intentionally do NOT set a manual Cache-Control on /areas/:slug*.
       // Those pages are statically prerendered (revalidate = false) and Vercel sets

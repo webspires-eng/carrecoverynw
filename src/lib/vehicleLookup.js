@@ -1,9 +1,6 @@
 // DVLA vehicle lookup, with the MOT History API filling in the model.
 //
-// NOTE: `fetchMotModel` mirrors the implementation in
-// src/app/api/dvla/route.js, which serves the admin dashboard. That route is
-// left untouched deliberately — it works and the dashboard depends on it — but
-// the two should be merged onto this module when someone next touches either.
+// Used by the mobile API and by /api/dvla (the booking form and admin page).
 import { fetchWithTimeout } from '@/lib/mobileApi';
 import { getCached, setCached } from '@/lib/lookupCache';
 
@@ -80,10 +77,16 @@ function present(dvla, registration) {
     };
 }
 
+function found({ co2_emissions: co2Emissions = null, ...data }, cached) {
+    return { status: 'ok', data, co2Emissions, cached };
+}
+
 /**
  * Look up a vehicle by registration.
  *
- * @returns {Promise<{ status: 'ok', data: object, cached: boolean }
+ * CO2 is kept out of `data`, which is exactly what the mobile app receives.
+ *
+ * @returns {Promise<{ status: 'ok', data: object, co2Emissions: number|null, cached: boolean }
  *                 | { status: 'not-found' }
  *                 | { status: 'upstream-error' }
  *                 | { status: 'not-configured' }>}
@@ -92,7 +95,7 @@ export async function lookupVehicle(registration) {
     const cacheKey = `vehicle:${registration}`;
 
     const cached = await getCached(cacheKey);
-    if (cached) return { status: 'ok', data: cached, cached: true };
+    if (cached) return found(cached, true);
 
     const apiKey = process.env.DVLA_API_KEY;
     if (!apiKey) {
@@ -136,8 +139,8 @@ export async function lookupVehicle(registration) {
         if (model) dvla.model = model;
     }
 
-    const data = present(dvla, registration);
-    setCached(cacheKey, data, CACHE_TTL_SECONDS);   // fire-and-forget
+    const value = { ...present(dvla, registration), co2_emissions: dvla.co2Emissions ?? null };
+    setCached(cacheKey, value, CACHE_TTL_SECONDS);   // fire-and-forget
 
-    return { status: 'ok', data, cached: false };
+    return found(value, false);
 }
