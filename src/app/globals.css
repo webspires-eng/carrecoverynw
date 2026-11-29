@@ -196,6 +196,24 @@ body {
   text-decoration: none;
 }
 
+/* Keeps the text and picture side by side on smaller laptops. */
+@media (min-width: 1025px) {
+  .layout1 {
+    flex-wrap: nowrap;
+  }
+
+  .layout1 .title-info,
+  .layout1 .container-hero {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+.title-info .hero-intro {
+  line-height: 1.35;
+  margin-top: 6px;
+}
+
 .service-list {
   margin-top: 15px;
   max-width: 600px;
