@@ -16,8 +16,8 @@ export default function SiteHeader() {
         return null;
     }
 
-    const displayPhone = phone ? phone.replace(/(\d{4})(\d{3})(\d{4})/, '$1 $2 $3') : '0736 054 4819';
-    const linkPhone = phone ? phone.replace(/\s+/g, '') : '07360544819';
+    const displayPhone = phone ? phone.replace(/(\d{4})(\d{3})(\d{4})/, '$1 $2 $3') : '0788 250 7772';
+    const linkPhone = phone ? phone.replace(/\s+/g, '') : '07882507772';
 
     return (
         <header className="site-header" role="banner">

@@ -16,7 +16,7 @@ export default function AreaSchemaMarkup({ area, faqs = [], settings = {} }) {
     const location = area.name;
     const slug = area.slug;
     const pageUrl = `${baseUrl}/areas/${slug}`;
-    const phone = settings.phone || '07360544819';
+    const phone = settings.phone || '07882507772';
     const displayPhone = phone.replace(/(\d{4})(\d{3})(\d{4})/, '$1 $2 $3');
     const email = settings.email || 'info@carrecoveryuk.co.uk';
     const businessName = settings.business_name || 'Car Recovery UK';

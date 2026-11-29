@@ -5,8 +5,8 @@ import { getSettings } from "@/lib/settings";
 
 export default async function FinalCTASection({ location = "West Midlands", settings: settingsProp }) {
     const { phone, whatsapp } = settingsProp || await getSettings();
-    const displayPhone = phone ? phone.replace(/(\d{4})(\d{3})(\d{4})/, '$1 $2 $3') : '0736 054 4819';
-    const linkPhone = phone ? phone.replace(/\s+/g, '') : '07360544819';
+    const displayPhone = phone ? phone.replace(/(\d{4})(\d{3})(\d{4})/, '$1 $2 $3') : '0788 250 7772';
+    const linkPhone = phone ? phone.replace(/\s+/g, '') : '07882507772';
 
     return (
         <section className="final-cta">

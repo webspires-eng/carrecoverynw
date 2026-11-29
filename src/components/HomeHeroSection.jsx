@@ -18,10 +18,10 @@ export default function HomeHeroSection({ location: defaultLocation = "United Ki
     const { phone } = useSettings();
     const [isSticky, setIsSticky] = useState(false);
 
-    // Format phone for display (e.g., 0736 054 4819)
-    const displayPhone = phone ? phone.replace(/(\d{4})(\d{3})(\d{4})/, '$1 $2 $3') : '0736 054 4819';
-    // Clean phone for links (e.g., 07360544819)
-    const linkPhone = phone ? phone.replace(/\s+/g, '') : '07360544819';
+    // Format phone for display (e.g., 0788 250 7772)
+    const displayPhone = phone ? phone.replace(/(\d{4})(\d{3})(\d{4})/, '$1 $2 $3') : '0788 250 7772';
+    // Clean phone for links (e.g., 07882507772)
+    const linkPhone = phone ? phone.replace(/\s+/g, '') : '07882507772';
 
     useEffect(() => {
         const handleScroll = () => {

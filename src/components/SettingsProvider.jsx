@@ -4,8 +4,8 @@ import { createContext, useContext } from 'react';
 
 const SettingsContext = createContext({
     business_name: 'Car Recovery UK',
-    phone: '07360544819',
-    whatsapp: '447360544819',
+    phone: '07882507772',
+    whatsapp: '447882507772',
     email: 'info@carrecoveryuk.co.uk',
     address: 'West Midlands, UK'
 });

@@ -9,7 +9,7 @@ export default function FloatingActions() {
     const { phone, whatsapp } = useSettings();
     const [isVisible, setIsVisible] = useState(false);
 
-    const cleanPhone = phone ? phone.replace(/\s+/g, '') : "07360544819";
+    const cleanPhone = phone ? phone.replace(/\s+/g, '') : "07882507772";
     const whatsappNumber = whatsapp || (cleanPhone.startsWith('0') ? '44' + cleanPhone.substring(1) : cleanPhone);
     const whatsappLink = `https://wa.me/${whatsappNumber}`;
     const callLink = `tel:${cleanPhone}`;

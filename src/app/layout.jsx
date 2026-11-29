@@ -23,7 +23,7 @@ export async function generateMetadata() {
 
   return {
     metadataBase: new URL(baseUrl),
-    title: "24 Hours Car Recovery Service In United Kingdom | 0736 054 4819",
+    title: `24 Hours Car Recovery Service In United Kingdom | ${settings.phone}`,
     description: "Looking for a reliable car recovery and towing service in the UK? We offer 24/7 fast breakdown assistance and emergency towing near you. Call us now!",
     alternates: {
       canonical: homeCanonical,
@@ -76,7 +76,7 @@ export default async function RootLayout({ children }) {
     })(),
     "contactPoint": {
       "@type": "ContactPoint",
-      "telephone": settings.phone || "07360544819",
+      "telephone": settings.phone || "07882507772",
       "contactType": "emergency service",
       "areaServed": "GB",
       "availableLanguage": "en"

@@ -33,7 +33,7 @@ export async function GET(request) {
                 "name": "Car Recovery UK",
                 "url": siteUrl,
                 "description": "24/7 Emergency Car Recovery Service covering the entire UK.",
-                "telephone": "+447360544819",
+                "telephone": "+447882507772",
                 "address": {
                     "@type": "PostalAddress",
                     "addressCountry": "GB"

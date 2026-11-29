@@ -16,11 +16,11 @@ export default async function ContactUs() {
             schemaMarkup={<PageSchemaMarkup pageType="contact" settings={settings} />}
             content={
                 <>
-                    <p>If you are in need of immediate assistance, please call our 24/7 emergency line at <strong>0736 054 4819</strong>.</p>
+                    <p>If you are in need of immediate assistance, please call our 24/7 emergency line at <strong>{settings.phone}</strong>.</p>
 
                     <div style={{ marginTop: '40px', padding: '30px', background: '#f8fafc', borderRadius: '12px' }}>
                         <h3>Emergency Hotline</h3>
-                        <p style={{ fontSize: '1.5rem', fontWeight: '800', color: '#ed4705' }}>0736 054 4819</p>
+                        <p style={{ fontSize: '1.5rem', fontWeight: '800', color: '#ed4705' }}>{settings.phone}</p>
 
                         <h3 style={{ marginTop: '20px' }}>Headquarters</h3>
                         <p>West Midlands, UK</p>

@@ -262,7 +262,7 @@ export default function SettingsPage() {
                                     type="text"
                                     value={settings.phone}
                                     onChange={(e) => setSettings({ ...settings, phone: e.target.value })}
-                                    placeholder="07360544819"
+                                    placeholder="07882507772"
                                 />
                             </div>
 
@@ -277,9 +277,9 @@ export default function SettingsPage() {
                                     type="text"
                                     value={settings.whatsapp}
                                     onChange={(e) => setSettings({ ...settings, whatsapp: e.target.value })}
-                                    placeholder="447360544819"
+                                    placeholder="447882507772"
                                 />
-                                <span className="input-hint">Include country code without + (e.g., 447360544819)</span>
+                                <span className="input-hint">Include country code without + (e.g., 447882507772)</span>
                             </div>
 
                             <div className="form-group">

@@ -7,8 +7,8 @@ import "../../../styles/sections/booking.css";
 
 export default function ThankYouClient() {
     const { phone } = useSettings();
-    const displayPhone = phone ? phone.replace(/(\d{4})(\d{3})(\d{4})/, '$1 $2 $3') : '0736 054 4819';
-    const linkPhone = phone ? phone.replace(/\s+/g, '') : '07360544819';
+    const displayPhone = phone ? phone.replace(/(\d{4})(\d{3})(\d{4})/, '$1 $2 $3') : '0788 250 7772';
+    const linkPhone = phone ? phone.replace(/\s+/g, '') : '07882507772';
 
     return (
         <main className="booking-page">
