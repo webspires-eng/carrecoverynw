@@ -435,6 +435,26 @@ test('sitemap leaves out missing, invalid, future and bulk-stamped dates', () =>
     assert.match(entry(xml, `${BASE}/areas/edited`), /2026-11-02T09:30:00\.000Z/);
 });
 
+test('sitemap uses the day the text changed, unless a later edit is known', () => {
+    const now = Date.parse('2026-12-01T00:00:00Z');
+    const bulk = Array.from({ length: 10 }, (_, i) => ({
+        slug: `bulk-${i}`, updated_at: '2026-10-14T13:53:23Z', text_updated_on: '2026-11-29',
+    }));
+    const later = { slug: 'later', updated_at: '2026-11-30T08:00:00Z', text_updated_on: '2026-11-29' };
+    const sameDay = { slug: 'same-day', updated_at: '2026-11-29T08:00:00Z', text_updated_on: '2026-11-29' };
+    const earlier = { slug: 'earlier', updated_at: '2026-11-02T09:30:00Z', text_updated_on: '2026-11-29' };
+    const bad = ['2026-12-02', '2026-02-30', '29/11/2026', '2026-11-29<', 20261129, new Date(now), { $gt: '' }, '']
+        .map((text_updated_on, i) => ({ slug: `bad-${i}`, text_updated_on }));
+
+    const xml = buildSitemapXml(BASE, [...bulk, later, sameDay, earlier, ...bad], now);
+    const lastmod = (slug) => entry(xml, `${BASE}/areas/${slug}`).match(/<lastmod>(.*)<\/lastmod>/)?.[1];
+    for (const { slug } of bulk) assert.equal(lastmod(slug), '2026-11-29');
+    assert.equal(lastmod('later'), '2026-11-30T08:00:00.000Z');
+    assert.equal(lastmod('same-day'), '2026-11-29T08:00:00.000Z');
+    assert.equal(lastmod('earlier'), '2026-11-29');
+    for (const { slug } of bad) assert.equal(lastmod(slug), undefined, slug);
+});
+
 function setSeoDoc(seoDoc) {
     const area = { _id: 'id', slug: 'romford', name: 'Romford' };
     globalThis.__db = {

@@ -35,6 +35,15 @@ function areaDate(area, now) {
     return date && date.getTime() > 0 && date.getTime() <= now ? date : null;
 }
 
+// The day a page's main text really changed, as YYYY-MM-DD. Set by hand after
+// a large rewrite, when every page was saved in one go and has no useful time.
+function textDay(area, now) {
+    const day = area.text_updated_on;
+    if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return '';
+    const time = Date.parse(day);
+    return time > 0 && time <= now && new Date(time).toISOString().startsWith(day) ? day : '';
+}
+
 /**
  * Build the XML sitemap. Google only uses lastmod when it is consistently
  * accurate, so a missing, invalid, future or bulk-stamped date is left out
@@ -42,13 +51,13 @@ function areaDate(area, now) {
  * https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap
  *
  * @param {string} baseUrl - Same origin as the pages' canonical URLs, no trailing slash
- * @param {Array<{slug: string, updated_at?: Date|string, created_at?: Date|string}>} areas
+ * @param {Array<{slug: string, updated_at?: Date|string, created_at?: Date|string, text_updated_on?: string}>} areas
  */
 export function buildSitemapXml(baseUrl, areas, now = Date.now()) {
     const minuteOf = (date) => Math.floor(date.getTime() / 60000);
     const dated = areas
         .filter((area) => area.slug)
-        .map((area) => ({ slug: area.slug, date: areaDate(area, now) }));
+        .map((area) => ({ slug: area.slug, date: areaDate(area, now), day: textDay(area, now) }));
 
     const perMinute = new Map();
     for (const { date } of dated) {
@@ -57,9 +66,12 @@ export function buildSitemapXml(baseUrl, areas, now = Date.now()) {
 
     const urls = [
         ...SITEMAP_PAGES.map((path) => `    <url>\n        <loc>${baseUrl}${path}</loc>\n    </url>`),
-        ...dated.map(({ slug, date }) => {
+        ...dated.map(({ slug, date, day }) => {
             const trusted = date && perMinute.get(minuteOf(date)) <= BULK_STAMP_LIMIT;
-            const lastmod = trusted ? `\n        <lastmod>${date.toISOString()}</lastmod>` : '';
+            const saved = trusted ? date.toISOString() : '';
+            // A full time on the same day sorts after the plain date, so it wins.
+            const latest = saved > day ? saved : day;
+            const lastmod = latest ? `\n        <lastmod>${latest}</lastmod>` : '';
             const loc = `${baseUrl}/areas/${encodeURIComponent(slug).replace(/'/g, '%27')}`;
             return `    <url>\n        <loc>${loc}</loc>${lastmod}\n    </url>`;
         }),

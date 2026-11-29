@@ -20,7 +20,7 @@ export async function GET() {
     const areas = await db.collection('areas')
         .find(
             { is_active: true, noindex: { $ne: true }, slug: { $nin: REDIRECTED_AREA_SLUGS } },
-            { projection: { _id: 0, slug: 1, updated_at: 1, created_at: 1 } }
+            { projection: { _id: 0, slug: 1, updated_at: 1, created_at: 1, text_updated_on: 1 } }
         )
         .toArray();
 
