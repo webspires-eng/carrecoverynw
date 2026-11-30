@@ -243,11 +243,12 @@ const REPLACES_MAX = 10;
 
 /**
  * The older IDs a form says its ID replaces, oldest first. Anything that can't
- * be one is left out, so it can't stop a booking.
+ * be one is left out, so it can't stop a booking. If there are too many, the
+ * newest are kept, because the latest draft is under one of those.
  */
 export function readReplaces(value, id) {
     const ids = [value].flat().filter((old) => isRequestId(old) && old !== id);
-    return [...new Set(ids)].slice(0, REPLACES_MAX);
+    return [...new Set(ids)].slice(-REPLACES_MAX);
 }
 
 /** New request ID: 4 bytes of time, like a normal ObjectId, then 8 random bytes. */

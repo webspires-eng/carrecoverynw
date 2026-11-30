@@ -5,9 +5,10 @@
 // the mobile API or in push alerts. A draft's _id is its form's request ID.
 //
 // A finished or deleted draft is replaced by a marker with no personal data:
-// just the ID, `closed` and a time. Saving is one step that only changes an
-// open, older draft. If there is a marker, or newer details, that step tries to
-// insert the same _id, and MongoDB refuses it. So a late save can't undo either.
+// just the ID, `closed`, a time and, if the office deleted it, `deleted`.
+// Saving is one step that only changes an open, older draft. If there is a
+// marker, or newer details, that step tries to insert the same _id, and MongoDB
+// refuses it. So a late save can't undo either.
 //
 // If the form has to use a new ID, its new draft lists the IDs it replaces. Only
 // once that is saved are their drafts hidden and closed. It carries on from
@@ -31,6 +32,7 @@ export const ALERT_AFTER_MS = 10 * MINUTE;
 export const ALERT_WINDOW_MS = DAY;      // older drafts are only shown in admin
 export const KEEP_MS = 30 * DAY;
 const FINISHED_MEMORY_MAX = 2000;
+const ALERTED_MEMORY_MAX = 2000;
 const WRITE_DELAYS_MS = [0, 5_000, 30_000, 120_000];   // wait before each attempt
 const CLOSE_AGAIN_MS = MINUTE;           // at most this often for each draft
 const CLOSE_AGAIN_MAX = 20;
@@ -128,8 +130,8 @@ export async function isNewDraft(id) {
 
 /**
  * Look at the older drafts a form's new draft replaces.
- * - `deleted`: the office deleted them. After a restart, one whose booking was
- *   only emailed looks the same.
+ * - `deleted`: the office deleted them. Only its own markers say so: one left by
+ *   a booking or a newer ID doesn't, even after a restart.
  * - `keep`: what the new draft carries on with: when the form was started, its
  *   alert and when the customer was contacted.
  */
@@ -138,7 +140,7 @@ async function readOlder({ drafts, bookings }, older) {
     const rows = await drafts.find({ _id: { $in: ids } }).toArray();
     const open = rows.filter((row) => !row.closed);
     if (!open.length) {
-        const deleted = rows.length > 0
+        const deleted = rows.some((row) => row.deleted)
             && !older.some((id) => memory.finished.has(id))   // booked or replaced
             && !(await bookings.findOne({ _id: { $in: ids } }, { projection: { _id: 1 } }));
         return { deleted };
@@ -219,6 +221,10 @@ async function saveNewest(id, seq, fields, replaces) {
             if (again?.code !== 11000) throw again;
             return;   // closed, or newer details are already saved
         }
+    } finally {
+        // The alert it copied may have ended before this draft was there to update.
+        const { claim } = keep?.alert ?? {};
+        if (memory.alerted.has(claim)) await saveAlert(claim);
     }
 
     // The booking may have arrived while this was being saved.
@@ -294,7 +300,7 @@ export async function deleteDraft(id) {
     const { drafts } = await collections();
     const open = { _id: new ObjectId(id), ...OPEN };
     const draft = await drafts.findOne(open, { projection: { replaces: 1 } });
-    const result = await drafts.replaceOne(open, { closed: true, updated_at: new Date() });
+    const result = await drafts.replaceOne(open, { closed: true, deleted: true, updated_at: new Date() });
     if (!result.matchedCount) return false;
     for (const old of draft?.replaces ?? []) finishDraft(old);
     return true;
@@ -363,6 +369,21 @@ async function writeWithRetries(write) {
 }
 
 /**
+ * Save an alert's latest result to every draft that has its claim. There can be
+ * two for a moment: the old draft, and a new one that copied its alert.
+ */
+function saveAlert(claim) {
+    const alert = memory.alerted.get(claim);
+    return writeWithRetries(async () => {
+        const { drafts } = await collections();
+        await drafts.updateMany(
+            { ...OPEN, 'alert.status': 'sending', 'alert.claim': claim },
+            { $set: { alert } }
+        );
+    });
+}
+
+/**
  * Send one draft's alert, if it is still due. It is only ever sent once. If a
  * check fails before sending, the draft goes back to waiting, up to a limit.
  */
@@ -375,10 +396,13 @@ async function alertDraft(due) {
     // alert that another sweep has since claimed, and it would be sent twice.
     // There's no _id in the filter because a new draft may have taken it over.
     const claim = new ObjectId().toString();
-    const setAlert = (alert) => writeWithRetries(async () => {
-        const { drafts } = await collections();
-        await drafts.updateOne({ ...OPEN, 'alert.status': 'sending', 'alert.claim': claim }, { $set: { alert } });
-    });
+    const setAlert = (alert) => {
+        // Noted first, so a new draft saved at the same moment can't miss it:
+        // either this write finds that draft, or its save finds this note.
+        memory.alerted.set(claim, alert);
+        if (memory.alerted.size > ALERTED_MEMORY_MAX) memory.alerted.delete(memory.alerted.keys().next().value);
+        return saveAlert(claim);
+    };
 
     let checks = due.alert?.checks ?? 0;
     let draft;

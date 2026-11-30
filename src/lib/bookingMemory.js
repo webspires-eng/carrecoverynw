@@ -11,6 +11,7 @@ export const memory = (globalThis[Symbol.for('carrecoverynw.bookings')] ??= {
     // Last use of the newest booking dropped from `known`. A restart drops them
     // all, so it starts as the time the app started.
     forgotten: Date.now(),
+    alerted: new Map(),   // draft alert claim -> its latest result, noted before it is saved
     finished: new Map(),  // booking ID -> time: booking taken or ID replaced, so its draft is over
     replacing: new Set(),    // lists of old form IDs, while a newer ID's booking or draft is being saved
     closing: new Map(),   // booking ID -> { tries, at }: finished, but its draft isn't closed yet

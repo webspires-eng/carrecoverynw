@@ -68,6 +68,11 @@ const collection = (name) => {
             }
             return { matchedCount };
         },
+        updateMany: (filter, update) => {
+            const found = rows().filter((row) => matches(row, filter));
+            for (const row of found) set(row, update.$set);
+            return { matchedCount: found.length };
+        },
         replaceOne: (filter, doc, { upsert } = {}) => {
             const row = find(filter);
             if (row) {
@@ -172,6 +177,7 @@ function forget() {   // what an app restart loses
     Object.assign(memory.sweep, { timer: null, at: 0 });
     for (const map of [
         memory.running, memory.known, memory.emails, memory.delivering, memory.finished, memory.closing,
+        memory.alerted,
     ]) map.clear();
     memory.replacing.clear();
     memory.forgotten = Date.now();
@@ -219,9 +225,11 @@ function gate() {
     const promise = new Promise((resolve) => { open = resolve; });
     return { promise, open };
 }
-// Only a random ID, the flag and a time: no personal data.
+// Only a random ID, the flags and a time: no personal data.
 function assertMarker(id) {
-    assert.deepEqual(Object.keys(stored(id)).sort(), ['_id', 'closed', 'updated_at']);
+    const { deleted, ...marker } = stored(id);
+    assert.ok(deleted === undefined || deleted === true);
+    assert.deepEqual(Object.keys(marker).sort(), ['_id', 'closed', 'updated_at']);
 }
 
 // ---- saving -----------------------------------------------------------------
@@ -648,6 +656,63 @@ test('an alert being sent for the old draft as the new one is saved is still the
     }
 });
 
+test('an alert that ends while the new draft is being saved never leaves it stuck on sending', async () => {
+    // Whether the alert ends just before the new draft is stored, or just after.
+    for (const point of ['before', 'after']) {
+        for (const how of ['not sent', 'sent']) {
+            forget();
+            Object.assign(fake, { rows: {}, mailed: [], hold: null, mailWait: null });
+            const name = `${point} ${how}`;
+            const { X, Y, change } = await failThenChange();
+            fake.mailed = [];
+            age(X, 11 * MINUTE);
+
+            const [alerting, saving] = [gate(), gate()];
+            const held = new Set();
+            const once = (call, result) => (held.has(call) ? null : (held.add(call), result));
+            if (how === 'sent') fake.mailWait = alerting.promise;
+            fake.hold = (call) => {
+                if (call === 'bookings.findOne' && how === 'not sent') return once(call, { after: alerting.promise });
+                if (call === 'booking_drafts.updateOne') return once(call, { [point]: saving.promise });
+                return null;
+            };
+            const sweep = lib.sweepDrafts();
+            await settle(5);
+            assert.equal(stored(X).alert.status, 'sending', name);
+            const saved = saveDraft(Y, 2, { ...change, replaces: [X] });
+            await settle(5);
+            assert.ok(held.has('booking_drafts.updateOne'), name);
+            alerting.open();
+            await sweep;
+            saving.open();
+            assert.equal((await saved).status, 200, name);
+            await settle();
+            Object.assign(fake, { hold: null, mailWait: null });
+
+            assertMarker(X);
+            assert.equal(stored(Y).alert.status, how === 'sent' ? 'sent' : 'waiting', name);
+            age(Y, 11 * MINUTE);
+            await Promise.all([lib.sweepDrafts(), lib.sweepDrafts()]);
+            assert.equal(stored(Y).alert.status, 'sent', name);
+            assert.equal(unfinishedMail().length, 1, name);
+        }
+    }
+});
+
+test('after a restart, an old booking that was only emailed does not stop the new draft', async () => {
+    const { X, Y, change } = await failThenChange();
+    fake.dbDown = true;
+    assert.equal(await book(X), 200);   // emailed, not saved
+    fake.dbDown = false;
+    await settle(150);
+    assertMarker(X);
+    assert.equal((fake.rows.bookings ?? []).length, 0);
+    forget();
+    await saveDraft(Y, 2, { ...change, replaces: [X] });
+    assert.equal(stored(Y).phone, PHONE);
+    assert.deepEqual((await list()).data.map((row) => row.id), [Y]);
+});
+
 test('no alert starts for the old draft while the new ID is being booked or saved', async () => {
     for (const how of ['booked', 'saved']) {
         forget();
@@ -804,7 +869,7 @@ test('`replaces` cannot touch anything else, stop a booking or show what exists'
     assert.equal(stored(own).name, 'Own');
     assert.equal(stored(open).name, 'Jane');
     const many = Array.from({ length: 30 }, () => input.newRequestId());
-    assert.deepEqual(input.readReplaces([many[0], ...many, own], own), many.slice(0, 10));
+    assert.deepEqual(input.readReplaces([many[0], ...many, own], own), many.slice(-10));
     assert.deepEqual(input.readReplaces(open, own), [open]);
 
     // The replies are the same whatever the old ID is.
@@ -1101,7 +1166,7 @@ test('if putting an alert back also fails, it is tried again, then sent once', a
     let writes = 0;
     fake.hold = (call) => {
         if (call === 'bookings.findOne') return { before: Promise.reject(new Error('network')) };
-        if (call === 'booking_drafts.updateOne' && (writes += 1) === 1) return { before: Promise.reject(new Error('network')) };
+        if (call === 'booking_drafts.updateMany' && (writes += 1) === 1) return { before: Promise.reject(new Error('network')) };
         return null;
     };
     await lib.sweepDrafts();
@@ -1125,7 +1190,7 @@ test('a late "put it back" cannot undo another sweep\'s claim, so one alert is s
     let writes = 0;
     fake.hold = (call) => {
         if (call === 'bookings.findOne' && !writes) return { before: Promise.reject(new Error('network')) };
-        if (call === 'booking_drafts.updateOne' && (writes += 1) === 1) return { after: Promise.reject(new Error('network')) };
+        if (call === 'booking_drafts.updateMany' && (writes += 1) === 1) return { after: Promise.reject(new Error('network')) };
         return null;
     };
     await lib.sweepDrafts();
