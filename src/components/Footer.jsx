@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Phone, Clock, ShieldCheck, CalendarDays } from "lucide-react";
 
+import CookieSettingsButton from "@/components/CookieSettingsButton";
 import { getSettings } from "@/lib/settings";
 
 export default async function Footer({ settings: settingsProp }) {
@@ -64,7 +65,8 @@ export default async function Footer({ settings: settingsProp }) {
                 <div className="footer-bottom">
                     <p>© {currentYear} {business_name || 'Car Recovery UK'}. All rights reserved.</p>
                     <div className="footer-legal">
-                        <span>Designed for Reliability</span>
+                        <Link prefetch={false} href="/privacy-policy">Privacy Policy</Link>
+                        <CookieSettingsButton />
                     </div>
                 </div>
             </div>

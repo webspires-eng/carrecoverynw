@@ -160,7 +160,8 @@ export default async function AreaPage({ params }) {
     const displayRecoveries = customRecoveries.length > 0 ? customRecoveries : recoveries;
 
     return (
-        <main>
+        // data-town marks a real town page (see lib/journey.js).
+        <main data-town={area.slug}>
             {/* Schema Markup — all structured data for this area page */}
             <AreaSchemaMarkup area={area} settings={settings} />
 

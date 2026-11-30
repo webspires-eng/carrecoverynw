@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import CookieSettingsButton from '@/components/CookieSettingsButton';
 import { connectToDatabase } from '@/lib/db';
 import { REDIRECTED_AREA_SLUGS } from '@/lib/areaRedirects';
 import { readAreaList } from '@/lib/areas';
@@ -66,6 +67,7 @@ export default async function SitemapPage() {
                     ))}
                 </div>
             </div>
+            <div className="cookie-settings-row"><CookieSettingsButton /></div>
         </main>
     );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import CookieSettingsButton from "@/components/CookieSettingsButton";
 import { useSettings } from "@/components/SettingsProvider";
 import "../styles/sections/404.css";
 
@@ -26,6 +27,7 @@ export default function NotFound() {
                 <Link prefetch={false} href="/" className="nf-btn-home">
                     Back to Home Page
                 </Link>
+                <div className="cookie-settings-row"><CookieSettingsButton /></div>
             </div>
         </div>
     );

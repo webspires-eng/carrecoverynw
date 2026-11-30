@@ -8,6 +8,8 @@ import { SettingsProvider } from "@/components/SettingsProvider";
 import FloatingActions from "@/components/FloatingActions";
 import DeferredAnalytics from "@/components/DeferredAnalytics";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
+import JourneyTracker from "@/components/JourneyTracker";
+import ConsentBanner from "@/components/ConsentBanner";
 import SiteHeader from "@/components/SiteHeader";
 
 // Rubik is a variable font: omitting `weight` serves ONE variable-axis file
@@ -89,6 +91,8 @@ export default async function RootLayout({ children }) {
           <FloatingActions />
           <DeferredAnalytics />
           <GoogleAnalytics />
+          <JourneyTracker />
+          <ConsentBanner />
         </SettingsProvider>
       </body>
     </html>

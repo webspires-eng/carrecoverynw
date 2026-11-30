@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
     MapPin, CalendarCheck, Search, Send, FileSearch, ScrollText,
-    Settings, LogOut, ExternalLink, Menu, X, Truck,
+    Settings, LogOut, ExternalLink, Menu, X, Truck, Route,
 } from "lucide-react";
 import "../../styles/admin.css";
 import "../../styles/admin-theme.css";
@@ -13,6 +13,7 @@ import "../../styles/admin-theme.css";
 const NAV = [
     { label: "Manage", items: [
         { href: "/admin/bookings", text: "Bookings", Icon: CalendarCheck },
+        { href: "/admin/journeys", text: "Customer Journeys", Icon: Route },
         { href: "/admin/areas", text: "Areas", Icon: MapPin },
     ] },
     { label: "Search", items: [

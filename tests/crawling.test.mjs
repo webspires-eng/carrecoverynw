@@ -388,7 +388,7 @@ test('rebuilding all links only dates areas whose visible links change', async (
 // Every handler that can change something must check who is calling first,
 // unless it is on this list of public ones.
 test('every POST, PUT, PATCH and DELETE is guarded or meant to be public', () => {
-    const publicRoutes = ['auth/login POST', 'auth/logout POST', 'bookings POST', 'bookings/draft POST', 'dvla POST'];
+    const publicRoutes = ['auth/login POST', 'auth/logout POST', 'bookings POST', 'bookings/draft POST', 'dvla POST', 'journey POST'];
     const root = new URL('app/api/', SRC);
     const unguarded = [];
     for (const file of readdirSync(root, { recursive: true })) {

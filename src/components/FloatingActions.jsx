@@ -48,7 +48,7 @@ export default function FloatingActions() {
     };
 
     return (
-        <div style={containerStyle}>
+        <div className="floating-actions" style={containerStyle}>
             {/* Book Now Button */}
             <Link prefetch={false} href="/booking" aria-label="Book Now" style={{ textDecoration: 'none' }}>
                 <div style={{ ...iconWrapperBase, background: 'linear-gradient(135deg, #253d98, #1a3a8f)' }}>

@@ -1,6 +1,7 @@
 import { connectToDatabase } from '@/lib/db';
 import { getSettings } from '@/lib/settings';
 import Link from 'next/link';
+import CookieSettingsButton from '@/components/CookieSettingsButton';
 import PageSchemaMarkup from '@/components/PageSchemaMarkup';
 import { canonicalUrl } from '@/lib/seoSettings';
 import { searchRegex } from '@/lib/queryGuards';
@@ -122,6 +123,7 @@ export default async function AreasArchive({ searchParams }) {
                         <Link prefetch={false} href="/areas">View all areas</Link>
                     </div>
                 )}
+                <div className="cookie-settings-row"><CookieSettingsButton /></div>
             </div>
         </main>
     );

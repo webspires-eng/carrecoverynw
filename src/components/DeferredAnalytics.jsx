@@ -3,20 +3,22 @@
 import { useEffect } from "react";
 import { markTrackerLoaded, useTrackingAllowed } from "@/lib/useTrackingAllowed";
 
-// Loads the Smartlook recorder only after the first real user interaction
+// Only loads if the visitor allows it. Even then, it loads the Smartlook
+// recorder only after the next real user interaction
 // (or a 10s idle fallback for genuinely passive humans). Crawlers never
-// interact, so Googlebot no longer downloads recorder.js on every page —
-// real-visitor recording behaviour is unchanged apart from missing the first
-// second or two of the session. Never loads on admin or sign-in pages.
+// agree, so Googlebot never downloads recorder.js. Never loads on admin or
+// sign-in pages.
 const SMARTLOOK_KEY = "aed7ca16f366541caca55245c4f60e6dd364a9aa";
 
 // Smartlook can be paused but not unloaded; the reload removes it.
+let stopped = false;
 function stopRecording() {
+    stopped = true;
     try { window.smartlook?.("pause"); } catch { /* the reload still follows */ }
 }
 
 export default function DeferredAnalytics() {
-    const allowed = useTrackingAllowed(stopRecording);
+    const allowed = useTrackingAllowed("recording", stopRecording);
 
     useEffect(() => {
         if (!allowed) return;
@@ -25,7 +27,13 @@ export default function DeferredAnalytics() {
             if (loaded) return;
             loaded = true;
             cleanup();
-            markTrackerLoaded();
+            // Stopped on the booking page, then allowed again there.
+            if (stopped) {
+                stopped = false;
+                window.smartlook?.("resume");
+                return;
+            }
+            markTrackerLoaded("recording");
             window.smartlook || (function (d) {
                 var o = (window.smartlook = function () { o.api.push(arguments); }),
                     h = d.getElementsByTagName("head")[0];

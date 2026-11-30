@@ -5,9 +5,8 @@ import Script from "next/script";
 import { markTrackerLoaded, useTrackingAllowed } from "@/lib/useTrackingAllowed";
 
 // GA4 property: cartowingnearme.co.uk (Car Towing Near Me account).
-// Unlike the Smartlook recorder in DeferredAnalytics, gtag must run on every
-// public visit — gating it behind an interaction would drop the pageview for
-// anyone who bounces without clicking or scrolling. Never on admin or sign-in.
+// Only loads if the visitor allows it, and never on admin or sign-in. Unlike the
+// Smartlook recorder in DeferredAnalytics, it then loads straight away.
 const GA_MEASUREMENT_ID = "G-DBJR98C30K";
 
 function stopAnalytics() {
@@ -15,10 +14,13 @@ function stopAnalytics() {
 }
 
 export default function GoogleAnalytics() {
-    const allowed = useTrackingAllowed(stopAnalytics);
+    const allowed = useTrackingAllowed("analytics", stopAnalytics);
 
     useEffect(() => {
-        if (allowed) markTrackerLoaded();
+        if (!allowed) return;
+        // It may have been stopped on the booking page and allowed again there.
+        window[`ga-disable-${GA_MEASUREMENT_ID}`] = false;
+        markTrackerLoaded("analytics");
     }, [allowed]);
 
     if (!allowed) return null;

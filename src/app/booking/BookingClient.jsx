@@ -11,6 +11,7 @@ import {
 import { useSettings } from "@/components/SettingsProvider";
 import LocationInput from "@/components/LocationInput";
 import { newRequestId, STEP_FIELDS, stepProblems } from "@/lib/bookingInput";
+import { trackJourney } from "@/lib/journey";
 import { useBookingDraft } from "@/lib/useBookingDraft";
 import "../../styles/sections/booking.css";
 
@@ -115,6 +116,13 @@ export default function BookingClient() {
     }, []);
     const getReplaced = useCallback(() => replaced.current, []);
     const draft = useBookingDraft(formData, getRequestId, getReplaced);
+
+    // Only that the form was started, never what is in it.
+    const started = useRef(false);
+    useEffect(() => {
+        if (started.current || !Object.values(formData).some(Boolean)) return;
+        started.current = trackJourney("booking_start");
+    }, [formData]);
 
     const vehicleFound = Boolean(dvlaDetails);
     const problems = checkedStep === step ? stepProblems(step, formData, { vehicleFound }) : [];
@@ -232,6 +240,7 @@ export default function BookingClient() {
         }
         cancelLookup();
         draft.saveSoon();
+        trackJourney(step === 1 ? "booking_vehicle" : "booking_contact");
         setCheckedStep(null);
         setStep(step + 1);
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -288,6 +297,7 @@ export default function BookingClient() {
         }
 
         if (data?.success) {
+            trackJourney("booking_sent");
             router.push('/booking/thank-you');
             return;
         }
