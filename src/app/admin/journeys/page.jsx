@@ -17,17 +17,18 @@ const TOTALS = [
 ];
 const PERIODS = [[1, "Last 24 hours"], [7, "Last 7 days"], [30, "Last 30 days"]];
 const ICONS = { call: Phone, whatsapp: MessageCircle, booking_sent: CalendarCheck };
-const HOUR = 60 * 60 * 1000;
 
-/** The hour it started, in UK time. Exact times aren't saved. */
+/** The hour it started, in UK time. Exact times aren't saved. The zone tells
+    apart the two hours that look the same when the clocks go back. */
 function startedLabel(value) {
     const start = new Date(value);
-    const options = { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" };
+    const hour = start.toLocaleTimeString("en-GB", {
+        timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", timeZoneName: "short",
+    });
     const day = start.toLocaleDateString("en-GB", {
         timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short",
     });
-    const to = new Date(start.getTime() + HOUR);
-    return `${day}, started ${start.toLocaleTimeString("en-GB", options)}–${to.toLocaleTimeString("en-GB", options)}`;
+    return `${day}, in the hour from ${hour}`;
 }
 
 function Journey({ journey }) {
@@ -105,6 +106,7 @@ export default function JourneysPage() {
                 {result?.error && !loading && (
                     <div className="jn-error" role="alert">Couldn&rsquo;t load customer journeys. Please try Refresh.</div>
                 )}
+                <p className="jn-status" role="status">{body && loading ? "Updating…" : ""}</p>
                 {!body && loading && <div className="loading"><div className="loading-spinner" /><p>Loading journeys…</p></div>}
 
                 {body && (
@@ -139,8 +141,8 @@ export default function JourneysPage() {
                                 ) : (
                                     <div className="empty-state">
                                         <div className="empty-state-icon"><Route size={40} strokeWidth={1.5} aria-hidden="true" /></div>
-                                        <h3>No visits to show</h3>
-                                        <p>Visits appear here after a visitor allows visit history.</p>
+                                        <h3>No visits match</h3>
+                                        <p>Try another total or period. Only visitors who allow visit history are included.</p>
                                     </div>
                                 )}
                                 {body.pagination.totalPages > 1 && (
@@ -168,7 +170,7 @@ export default function JourneysPage() {
                                                 ))}
                                             </tbody>
                                         </table>
-                                    ) : <p>No town pages viewed yet.</p>}
+                                    ) : <p>No town pages in the recorded visits for this period.</p>}
                                     <p className="jn-note">All visits in this period that included the page. The enquiry may have been made on another page.</p>
                                 </div>
                             </section>

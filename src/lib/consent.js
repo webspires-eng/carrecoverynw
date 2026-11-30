@@ -3,7 +3,7 @@
 //
 // A choice is a string, so React can compare it: the allowed purposes joined
 // with commas, "" when all are refused, or null when there is no choice yet.
-import { storeChanged, storeGet, storeSet } from '@/lib/browserStore';
+import { storeChanged, storeDropSaved, storeGet, storeSet, storeUseSaved } from '@/lib/browserStore';
 
 export const PURPOSES = ['analytics', 'recording', 'journey'];
 /** The choice isn't known while the server is rendering. */
@@ -34,9 +34,11 @@ export function readConsent() {
 }
 
 export function saveConsent(allowed) {
-    storeSet(KEY, JSON.stringify({
+    const saved = storeSet(KEY, JSON.stringify({
         v: VERSION, at: Date.now(), allowed: PURPOSES.filter((purpose) => allowed.includes(purpose)),
     }));
+    // An older choice must not come back after a reload. It asks again instead.
+    if (!saved) storeDropSaved(KEY);
     for (const listener of listeners) listener();
 }
 
@@ -47,8 +49,13 @@ export function subscribeConsent(listener) {
         storeChanged(KEY);
         listener();
     };
-    // Back or Forward can restore a page that missed a change.
-    const onPageShow = ({ persisted }) => { if (persisted) listener(); };
+    // Back or Forward can restore a page that missed a change. A saved choice is
+    // always newer than one this page couldn't save (see saveConsent).
+    const onPageShow = ({ persisted }) => {
+        if (!persisted) return;
+        storeUseSaved(KEY);
+        listener();
+    };
     listeners.add(listener);
     window.addEventListener('storage', onStorage);
     window.addEventListener('pageshow', onPageShow);
@@ -62,7 +69,7 @@ export function subscribeConsent(listener) {
 // What each tracker leaves in the browser. Smartlook's are listed at
 // https://help.smartlook.com/docs/cookies-smartlook
 const LEFTOVERS = {
-    analytics: /^_ga($|_)|^_gid$|^_gat/,
+    analytics: /^_ga($|_)|^_gid$|^_gat|^_gcl_/,
     recording: /^SL_[CL]_|^SMARTLOOK_/,
 };
 

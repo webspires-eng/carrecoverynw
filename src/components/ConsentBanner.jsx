@@ -38,6 +38,14 @@ export default function ConsentBanner() {
     const heading = useRef(null);
     const opener = useRef(null);
 
+    // Moving to another page closes it, so it can't follow someone to the form.
+    const [lastPath, setLastPath] = useState(pathname);
+    if (pathname !== lastPath) {
+        setLastPath(pathname);
+        setReopened(0);
+        setPicked(null);
+    }
+
     const asking = choice === null && pathname !== "/booking";
     const shown = !isPrivatePath(pathname) && choice !== UNKNOWN && (asking || reopened > 0);
 

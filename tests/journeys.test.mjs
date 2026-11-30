@@ -275,6 +275,41 @@ test('refusing it deletes every visit this browser made, even if two tabs made o
     assert.deepEqual(Object.keys(window.localStorage), ['crnw-consent']);
 });
 
+test('with full storage, nothing is sent that could not be deleted later', () => {
+    consent.saveConsent(['journey']);
+    trackJourney('page', '/');
+    const { setItem } = window.localStorage;
+    const now = Date.now();
+    Date.now = () => now + DAY;
+    sent = [];
+    // Existing entries can be replaced, but there's no room for new ones.
+    Object.defineProperty(window.localStorage, 'setItem', {
+        configurable: true,
+        value: (key, value) => {
+            if (!Object.hasOwn(window.localStorage, key)) throw new Error('full');
+            setItem(key, value);
+        },
+    });
+    assert.equal(trackJourney('call', '/'), false);
+    assert.equal(sent.length, 0);
+    assert.equal(visits().length, 1);
+});
+
+test('a choice that could not be saved replaces the old one, which never comes back', () => {
+    consent.saveConsent(['journey']);
+    Object.defineProperty(window.localStorage, 'setItem', { configurable: true, value: () => { throw new Error('full'); } });
+    consent.saveConsent(['recording']);
+    assert.equal(consent.readConsent(), 'recording');
+    assert.equal(window.localStorage.getItem('crnw-consent'), null, 'a reload asks again');
+
+    // Another tab saves a refusal while this page is in the Back/Forward cache.
+    const stop = consent.subscribeConsent(() => {});
+    window.localStorage['crnw-consent'] = JSON.stringify({ v: 1, at: Date.now(), allowed: [] });
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    assert.equal(consent.readConsent(), '');
+    stop();
+});
+
 test('a deletion that failed is still sent after visit history is allowed again', async () => {
     consent.saveConsent(['journey']);
     trackJourney('page', '/');
@@ -291,15 +326,15 @@ test('a deletion that failed is still sent after visit history is allowed again'
     assert.equal(visits().length, 1);
 });
 
-test('visit records are removed after 30 days, when the server has deleted the visit', () => {
+test('visit records outlast the visit on the server, then are removed, when the server has deleted the visit', () => {
     consent.saveConsent(['journey']);
     trackJourney('page', '/');
     window.localStorage.setItem('crnw-visit-bad', 'x');
     const now = Date.now();
-    Date.now = () => now + 29 * DAY;
+    Date.now = () => now + 30.5 * DAY;
     sendForgets();
     assert.equal(visits().length, 1);
-    Date.now = () => now + 31 * DAY;
+    Date.now = () => now + 31.1 * DAY;
     sendForgets();
     assert.equal(visits().length, 0);
     assert.equal(sent.length, 1, 'only the page view');
@@ -357,7 +392,7 @@ test('blocked storage or a failed request never breaks a call or booking', async
     assert.equal(consent.readConsent(), null);
     consent.saveConsent(['journey']);
     assert.equal(consent.readConsent(), 'journey', 'kept for this page');
-    assert.equal(trackJourney('call', '/'), true);
+    assert.equal(trackJourney('call', '/'), false, 'it could not be deleted after a reload');
     consent.clearRefused('');
     forgetJourney();
     await settle();

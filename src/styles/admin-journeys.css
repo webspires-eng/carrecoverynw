@@ -7,6 +7,9 @@
     background: #fff; color: #1e293b; font: inherit; font-size: 0.9rem;
 }
 .jn-error { margin-bottom: 16px; padding: 12px 16px; border: 1px solid #fecaca; border-radius: 10px; background: #fef2f2; color: #991b1b; }
+/* The old results stay, faded, while new ones load. */
+.admin-main[aria-busy="true"] :is(.jn-totals, .jn-columns) { opacity: 0.55; }
+.jn-status { min-height: 1.5em; margin: -12px 0 6px; font-size: 0.82rem; line-height: 1.5; color: #5b6780; }
 .jn-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .jn-total {
     display: grid; align-content: start; justify-items: start; gap: 2px; padding: 14px 16px;

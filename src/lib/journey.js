@@ -8,9 +8,9 @@ import { isPrivatePath } from '@/lib/privatePaths';
 const URL_PATH = '/api/journey';
 const KEY = 'crnw-journey';
 // One record for each visit, so two tabs can't overwrite each other's. Each is
-// kept as long as the server may hold the visit, or until it has deleted it.
+// kept for longer than the server keeps the visit, or until it has deleted it.
 const VISIT_PREFIX = 'crnw-visit-';
-const VISIT_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+const VISIT_KEEP_MS = 31 * 24 * 60 * 60 * 1000;
 const IDLE_MS = 30 * 60 * 1000;             // a longer gap starts a new visit
 const LONGEST_MS = 12 * 60 * 60 * 1000;
 
@@ -39,7 +39,7 @@ function pageAt(path) {
 /**
  * Add one event to this visit. Seeing the same page again straight away, such
  * as after a reload, isn't added twice.
- * @returns {boolean} whether the visitor allows it
+ * @returns {boolean} false if it isn't allowed, or couldn't be deleted later
  */
 export function trackJourney(type, path) {
     try {
@@ -55,8 +55,12 @@ export function trackJourney(type, path) {
             const source = sourceUsed ? 'direct'
                 : sourceFrom(document.referrer, window.location.search, window.location.hostname);
             visit = { id: newJourneyId(), started: now, n: 0, page: '', source };
-            // Before anything is sent, so it can always be deleted.
-            storeSet(VISIT_PREFIX + visit.id, JSON.stringify({ at: now }));
+            // Nothing is sent unless this is saved first, or it couldn't be deleted.
+            const record = VISIT_PREFIX + visit.id;
+            if (!storeSet(record, JSON.stringify({ at: now }))) {
+                storeRemove(record);
+                return false;
+            }
         }
         sourceUsed = true;
 

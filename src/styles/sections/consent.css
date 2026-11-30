@@ -4,7 +4,7 @@
     position: fixed;
     right: 20px;
     bottom: 20px;
-    z-index: 100000;
+    z-index: 9998;   /* below the open menu and the call banner, above the page */
     width: min(430px, calc(100vw - 40px));
     /* Leaves room above it for the header and the floating buttons. */
     max-height: min(70vh, calc(100vh - 280px));

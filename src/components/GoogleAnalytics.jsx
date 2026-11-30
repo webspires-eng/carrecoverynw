@@ -35,6 +35,11 @@ export default function GoogleAnalytics() {
                 {`
                     window.dataLayer = window.dataLayer || [];
                     function gtag(){dataLayer.push(arguments);}
+                    // Visitors are only asked about statistics, never advertising.
+                    gtag('consent', 'default', {
+                        analytics_storage: 'granted', ad_storage: 'denied',
+                        ad_user_data: 'denied', ad_personalization: 'denied'
+                    });
                     gtag('js', new Date());
                     gtag('config', '${GA_MEASUREMENT_ID}');
                 `}

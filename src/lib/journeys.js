@@ -97,30 +97,47 @@ export const FILTERS = {
     sent: { 'events.type': 'booking_sent' },
 };
 
-/** One page of journeys, newest first, with totals and the top town pages. */
+const hasEvent = (type) => ({ $in: [type, '$events.type'] });
+const hasEnquiry = { $gt: [{ $size: { $setIntersection: ['$events.type', ENQUIRIES] } }, 0] };
+const countIf = (condition) => ({ $sum: { $cond: [condition, 1, 0] } });
+
+/**
+ * One page of journeys, newest first, with totals and the top town pages.
+ * The queries run one at a time, because bookings share the same connections.
+ */
 export async function listJourneys({ filter, days, limit, offset }) {
     const journeys = await getCollection();
-    const recent = { ...OPEN, started_at: { $gte: new Date(Date.now() - days * DAY) } };
+    // Only start hours are saved, so this includes all of the first hour.
+    const recent = { ...OPEN, started_at: { $gte: new Date(thisHour().getTime() - days * DAY) } };
     const options = { maxTimeMS: QUERY_LIMIT_MS };
 
-    const names = Object.keys(FILTERS);
-    const [rows, towns, ...counts] = await Promise.all([
-        journeys.find({ ...recent, ...FILTERS[filter] }, options)
-            .sort({ started_at: -1, _id: -1 }).skip(offset).limit(limit).toArray(),
-        journeys.aggregate([
-            { $match: recent },
-            { $project: {
-                paths: { $setUnion: ['$events.path', []] },   // each page once per visit
-                enquiry: { $gt: [{ $size: { $setIntersection: ['$events.type', ENQUIRIES] } }, 0] },
-            } },
-            { $unwind: '$paths' },
-            { $match: { paths: /^\/areas\// } },
-            { $group: { _id: '$paths', visits: { $sum: 1 }, enquiries: { $sum: { $cond: ['$enquiry', 1, 0] } } } },
-            { $sort: { enquiries: -1, visits: -1, _id: 1 } },
-            { $limit: TOP_TOWNS },
-        ], options).toArray(),
-        ...names.map((name) => journeys.countDocuments({ ...recent, ...FILTERS[name] }, options)),
-    ]);
+    // The same names as FILTERS.
+    const [counts] = await journeys.aggregate([
+        { $match: recent },
+        { $group: {
+            _id: null,
+            all: { $sum: 1 },
+            enquiry: countIf(hasEnquiry),
+            call: countIf(hasEvent('call')),
+            whatsapp: countIf(hasEvent('whatsapp')),
+            started: countIf(hasEvent('booking_start')),
+            sent: countIf(hasEvent('booking_sent')),
+        } },
+    ], options).toArray();
+    const towns = await journeys.aggregate([
+        { $match: recent },
+        { $project: {
+            paths: { $setUnion: ['$events.path', []] },   // each page once per visit
+            enquiry: hasEnquiry,
+        } },
+        { $unwind: '$paths' },
+        { $match: { paths: /^\/areas\// } },
+        { $group: { _id: '$paths', visits: { $sum: 1 }, enquiries: countIf('$enquiry') } },
+        { $sort: { enquiries: -1, visits: -1, _id: 1 } },
+        { $limit: TOP_TOWNS },
+    ], options).toArray();
+    const rows = await journeys.find({ ...recent, ...FILTERS[filter] }, options)
+        .sort({ started_at: -1, _id: -1 }).skip(offset).limit(limit).toArray();
 
     return {
         data: rows.map((row) => ({
@@ -130,7 +147,7 @@ export async function listJourneys({ filter, days, limit, offset }) {
             // Events can arrive out of order.
             events: [...row.events].sort((a, b) => a.n - b.n).map(({ type, path }) => ({ type, path })),
         })),
-        totals: Object.fromEntries(names.map((name, i) => [name, counts[i]])),
+        totals: Object.fromEntries(Object.keys(FILTERS).map((name) => [name, counts?.[name] ?? 0])),
         towns: towns.map(({ _id, visits, enquiries }) => ({ path: _id, visits, enquiries })),
     };
 }
