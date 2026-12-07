@@ -90,11 +90,15 @@ export async function generateMetadata({ params }) {
     const baseUrl = getSiteUrl();
     const canonical = await canonicalUrl(`/areas/${slug}`);
 
+    // Google shows about 60 characters of a title. The brand suffix is added
+    // only when the whole title still fits, so the town and service stay visible.
     const BRAND_SUFFIX = "| Car Recovery UK";
+    const TITLE_MAX = 60;
     const rawTitle = area.meta_title?.trim() || `24/7 Car Recovery in ${area.name}`;
-    const fullTitle = rawTitle.toLowerCase().includes("car recovery uk")
+    const branded = `${rawTitle} ${BRAND_SUFFIX}`;
+    const fullTitle = rawTitle.toLowerCase().includes("car recovery uk") || branded.length > TITLE_MAX
         ? rawTitle
-        : `${rawTitle} ${BRAND_SUFFIX}`;
+        : branded;
     const description = area.meta_description
         || `24/7 car recovery in ${area.name}. Emergency breakdown assistance, towing, and vehicle transport across ${area.name} and surrounding areas.`;
 
